@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.8.0";
+  const VERSION = "0.8.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -1280,9 +1280,12 @@
       const lights = c.lights.filter((id) => this._st(id));
       if (!lights.length) return null;
       const anyOn = lights.some((id) => this._st(id).state === "on");
+      /* nell'elenco possono esserci anche prese (switch, es. luci natalizie): allora il comando generico */
+      const dom = (ids) => (ids.every((id) => id.startsWith("light.")) ? "light" : "homeassistant");
+      const onIds = c.toggle_on ? [].concat(c.toggle_on) : [lights[0]];
       return anyOn
-        ? { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: lights } }
-        : { action: "perform-action", perform_action: "light.turn_on", target: { entity_id: c.toggle_on ? [].concat(c.toggle_on) : [lights[0]] } };
+        ? { action: "perform-action", perform_action: `${dom(lights)}.turn_off`, target: { entity_id: lights } }
+        : { action: "perform-action", perform_action: `${dom(onIds)}.turn_on`, target: { entity_id: onIds } };
     }
     _fireRoom(action, kind) {
       if (!action || action.action === "none") return;
