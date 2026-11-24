@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.7.4";
+  const VERSION = "0.8.0";
   const HOLD_MS = 600;
 
   const STR = {
@@ -1139,5 +1139,185 @@
   if (!customElements.get(TAG)) customElements.define(TAG, GlassHomeCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: TAG, name: "Glass Home Card", description: "Climate, covers and solar tiles, Enter/Leave buttons and scenes in one glass card.", preview: false });
+
+  /* ================= glass-room-card: una stanza, nello stesso vetro della Home ================= */
+  const RTAG = "glass-room-card";
+  const RSTR = {
+    it: { lights_on: (n) => (n === 1 ? "1 luce accesa" : `${n} luci accese`), on: "Accesa", off: "Spenta", all_off: "Luci spente",
+      covers_closed: (n) => (n > 1 ? "Tapparelle giù" : "Tapparella giù"), open: (name) => `${name} aperta`,
+      unavailable: "Non disponibile", n_lights: (n) => (n === 1 ? "1 luce" : `${n} luci`), n_covers: (n) => (n === 1 ? "1 tapparella" : `${n} tapparelle`) },
+    en: { lights_on: (n) => (n === 1 ? "1 light on" : `${n} lights on`), on: "On", off: "Off", all_off: "Lights off",
+      covers_closed: (n) => (n > 1 ? "Covers closed" : "Cover closed"), open: (name) => `${name} open`,
+      unavailable: "Unavailable", n_lights: (n) => (n === 1 ? "1 light" : `${n} lights`), n_covers: (n) => (n === 1 ? "1 cover" : `${n} covers`) },
+  };
+  const RCSS = `
+:host{display:block;font-family:var(--ha-font-family-body,-apple-system,system-ui,sans-serif);
+  --r-fg:#f5f5f7;--r-mut:rgba(245,245,247,.62);--r-chip:rgba(127,127,140,.16);
+  --r-sun:#f7d36b;--r-heat:#f3a76a;--r-cool:#7fb2ff;--r-red:#ff7a75;--r-blue:#7fb2ff}
+.room[data-scheme="light"]{--r-fg:#16181d;--r-mut:rgba(22,24,29,.58);--r-sun:#c99a10;--r-heat:#d9772f;--r-cool:#2f72d9;--r-red:#e53935;--r-blue:#2f72d9}
+.room{position:relative;box-sizing:border-box;border-radius:20px;padding:12px;min-height:118px;height:100%;display:flex;flex-direction:column;gap:10px;color:var(--r-fg);
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+  cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .25s,color .25s,transform .12s;min-width:0}
+.room[data-scheme="light"]{background:rgba(255,255,255,.38);border-color:rgba(255,255,255,.75)}
+.room.press{transform:scale(.98)}
+.top{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.q{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--r-chip);color:var(--r-mut);transition:background .25s,color .25s,transform .12s;cursor:pointer}
+.q.press{transform:scale(.92)}
+.q ha-icon{--mdc-icon-size:22px}
+.nm{min-width:0;flex:1}
+.nm b{display:block;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm span{display:block;font-size:13px;color:var(--r-mut);line-height:1.3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bot{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;min-width:0}
+.temp{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;min-width:0;white-space:nowrap}
+.temp b{font-size:24px;font-weight:300;letter-spacing:-.02em}
+.temp span{font-size:12.5px;color:var(--r-mut)}
+.chips{display:flex;gap:4px;flex:none}
+.chip{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--r-chip);color:var(--r-mut)}
+.chip ha-icon{--mdc-icon-size:16px}
+.chip.heat{color:var(--r-heat);background:color-mix(in srgb,var(--r-heat) 18%,transparent)}
+.chip.cool{color:var(--r-cool);background:color-mix(in srgb,var(--r-cool) 18%,transparent)}
+.chip.open{color:var(--r-red);background:color-mix(in srgb,var(--r-red) 16%,transparent)}
+.chip.extra{color:var(--c,var(--r-blue));background:color-mix(in srgb,var(--c,var(--r-blue)) 16%,transparent)}
+/* luci accese: bianca come i riquadri accesi della Home */
+.room.on{background:rgba(236,236,242,.86);border-color:transparent;color:#16181d;--r-mut:rgba(22,24,29,.6);--r-chip:rgba(22,24,29,.07);--r-sun:#b07d00;--r-heat:#c4621d;--r-cool:#2f72d9;--r-red:#d23431;--r-blue:#2f72d9}
+.room.on[data-scheme="light"]{background:rgba(255,255,255,.92)}
+.room.on .q{background:rgba(201,154,16,.24);color:#b07d00}
+/* variante ambra (on_style: amber) */
+.room.on.amber{background:color-mix(in srgb,var(--r-sun) 22%,rgba(255,255,255,.08));border-color:color-mix(in srgb,var(--r-sun) 40%,transparent);color:var(--r-fg)}
+.room.on.amber[data-scheme="light"]{background:color-mix(in srgb,#c99a10 18%,rgba(255,255,255,.45))}
+.room.on.amber[data-scheme="dark"]{--r-mut:rgba(245,245,247,.62);--r-chip:rgba(127,127,140,.16);--r-sun:#f7d36b;--r-heat:#f3a76a;--r-cool:#7fb2ff;--r-red:#ff7a75;--r-blue:#7fb2ff}
+.room.on.amber .q{background:var(--r-sun);color:#fff}
+/* bassa: luci di passaggio */
+.room.mini{min-height:0;padding:10px 12px 10px 10px;flex-direction:row;align-items:center}
+.room.mini .top{align-items:center;flex:1}
+.room.unav{opacity:.55}
+@media (prefers-reduced-motion:reduce){.room,.q{transition:none}}
+`;
+
+  class GlassRoomCard extends HTMLElement {
+    setConfig(config) {
+      if (!config || !config.name) throw new Error("name is required");
+      const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+      this._config = {
+        size: "normal", on_style: "white", icon: "mdi:home-outline", ...config,
+        lights: list(config.lights), climate: list(config.climate), covers: list(config.covers),
+        contacts: list(config.contacts).map((x) => (typeof x === "string" ? { entity: x } : x)),
+        extras: list(config.extras).map((x) => (typeof x === "string" ? { entity: x } : x)),
+      };
+      if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+      this._sig = "";
+      this._render();
+    }
+    set hass(h) { this._hass = h; this._render(); }
+    getCardSize() { return this._config?.size === "mini" ? 1 : 2; }
+    getGridOptions() { return { columns: this._config?.size === "wide" ? 12 : 6, rows: "auto" }; }
+
+    _t() { const l = (this._hass?.locale?.language || this._hass?.language || "it").slice(0, 2); return RSTR[l] || RSTR.en; }
+    _st(id) { return id && this._hass?.states[id]; }
+    _ids() { const c = this._config; return [...c.lights, ...c.climate, ...c.covers, c.temperature, c.humidity, ...c.contacts.map((x) => x.entity), ...c.extras.map((x) => x.entity)].filter(Boolean); }
+
+    _model() {
+      const c = this._config, t = this._t(), h = this._hass;
+      const isOn = (id) => this._st(id)?.state === "on";
+      const lights = c.lights.filter((id) => this._st(id));
+      const nOn = lights.filter(isOn).length;
+      const allUnav = lights.length > 0 && lights.every((id) => ["unavailable", "unknown"].includes(this._st(id).state));
+      const openContacts = c.contacts.filter((x) => ["on", "open"].includes(this._st(x.entity)?.state));
+      const covers = c.covers.filter((id) => this._st(id));
+      const closed = covers.filter((id) => this._st(id).state === "closed").length;
+      let status;
+      if (openContacts.length) {
+        const x = openContacts[0];
+        status = x.open_text || t.open(x.name || this._st(x.entity).attributes.friendly_name || x.entity);
+      } else if (allUnav) status = t.unavailable;
+      else if (nOn) status = lights.length === 1 ? t.on : t.lights_on(nOn);
+      else if (covers.length && closed === covers.length) status = t.covers_closed(covers.length);
+      else status = c.size === "mini" ? t.off : t.all_off;
+      const chips = [];
+      const act = c.climate.map((id) => this._st(id)?.attributes?.hvac_action).filter(Boolean);
+      if (act.includes("heating")) chips.push({ cls: "heat", icon: "mdi:fire" });
+      if (act.includes("cooling")) chips.push({ cls: "cool", icon: "mdi:snowflake" });
+      if (act.includes("drying")) chips.push({ cls: "cool", icon: "mdi:water-percent" });
+      openContacts.forEach((x) => chips.push({ cls: "open", icon: x.icon || "mdi:door-open" }));
+      c.extras.forEach((x) => {
+        const s = this._st(x.entity);
+        if (!s) return;
+        const active = x.active_state != null ? [].concat(x.active_state).includes(s.state) : ["on", "open", "heating", "cleaning", "playing"].includes(s.state);
+        if (active) chips.push({ cls: "extra", icon: x.icon || s.attributes.icon || "mdi:information-outline", color: x.color });
+      });
+      const temp = num(h, c.temperature), hum = num(h, c.humidity);
+      let foot = "";
+      if (temp != null) foot = `<div class="temp"><b>${this._fmt(temp)}°</b>${hum != null ? `<span>${Math.round(hum)}%</span>` : ""}</div>`;
+      else if (c.size !== "mini" && c.show_counts !== false) {
+        const p = [];
+        if (lights.length) p.push(t.n_lights(lights.length));
+        if (covers.length) p.push(t.n_covers(covers.length));
+        foot = `<div class="temp"><span>${esc(p.join(" · "))}</span></div>`;
+      } else foot = "<div></div>";
+      return { nOn, allUnav, status, chips, foot };
+    }
+    _fmt(v) { return (Math.round(v * 10) / 10).toLocaleString(this._hass?.locale?.language || "it", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+
+    _render() {
+      if (!this._config || !this._hass || !this.shadowRoot) return;
+      const h = this._hass, c = this._config;
+      const scheme = h.themes?.darkMode ? "dark" : "light";
+      const sig = scheme + c.on_style + this._ids().map((id) => { const s = h.states[id]; return s ? s.state + (s.attributes.hvac_action || "") : "-"; }).join("|");
+      if (sig === this._sig) return;
+      this._sig = sig;
+      const m = this._model();
+      const cls = ["room", m.nOn ? "on" : "", m.nOn && c.on_style === "amber" ? "amber" : "", c.size === "mini" ? "mini" : "", m.allUnav && !m.chips.length ? "unav" : ""].join(" ");
+      const chips = m.chips.length ? `<div class="chips">${m.chips.map((x) => `<span class="chip ${x.cls}"${x.color ? ` style="--c:${esc(x.color)}"` : ""}><ha-icon icon="${esc(x.icon)}"></ha-icon></span>`).join("")}</div>` : "";
+      const top = `<div class="top"><div class="q" data-k="q" role="button" aria-label="${esc(c.name)}"><ha-icon icon="${esc(m.nOn && c.icon_on ? c.icon_on : c.icon)}"></ha-icon></div><div class="nm"><b>${esc(c.name)}</b><span>${esc(m.status)}</span></div></div>`;
+      const body = c.size === "mini" ? `${top}${chips}` : `${top}<div class="bot">${m.foot}${chips}</div>`;
+      this.shadowRoot.innerHTML = `<style>${RCSS}</style><div class="${cls}" data-scheme="${scheme}" data-k="card" role="button" tabindex="0">${body}</div>`;
+      this._wireRoom();
+    }
+
+    _iconAction() {
+      const c = this._config;
+      if (c.icon_tap_action) return c.icon_tap_action;
+      const lights = c.lights.filter((id) => this._st(id));
+      if (!lights.length) return null;
+      const anyOn = lights.some((id) => this._st(id).state === "on");
+      return anyOn
+        ? { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: lights } }
+        : { action: "perform-action", perform_action: "light.turn_on", target: { entity_id: c.toggle_on ? [].concat(c.toggle_on) : [lights[0]] } };
+    }
+    _fireRoom(action, kind) {
+      if (!action || action.action === "none") return;
+      this.dispatchEvent(new CustomEvent("hass-action", { bubbles: true, composed: true,
+        detail: { config: { entity: this._config.lights[0], tap_action: action, hold_action: action }, action: kind } }));
+      this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: kind === "hold" ? "heavy" : "light" }));
+    }
+    _wireRoom() {
+      const c = this._config;
+      this.shadowRoot.querySelectorAll("[data-k]").forEach((el) => {
+        const key = el.dataset.k;
+        let timer = null, held = false, moved = false, start = null;
+        const cancel = () => { clearTimeout(timer); timer = null; el.classList.remove("press"); };
+        el.addEventListener("pointerdown", (e) => {
+          if (e.target.closest?.("[data-k]") !== el) return;
+          held = false; moved = false; start = [e.clientX, e.clientY];
+          el.classList.add("press");
+          const hold = key === "card" ? c.hold_action : null;
+          if (hold && hold.action !== "none") timer = setTimeout(() => { held = true; timer = null; el.classList.remove("press"); this._fireRoom(hold, "hold"); }, HOLD_MS);
+        });
+        el.addEventListener("pointermove", (e) => { if (start && !moved && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 10) { moved = true; cancel(); } });
+        el.addEventListener("pointerup", (e) => {
+          const go = start && !held && !moved; cancel(); start = null;
+          if (!go || e.target.closest?.("[data-k]") !== el) return;
+          this._fireRoom(key === "q" ? this._iconAction() : (c.tap_action || { action: "none" }), "tap");
+        });
+        el.addEventListener("pointercancel", () => { moved = true; cancel(); });
+        el.addEventListener("pointerleave", () => { if (start) { moved = true; cancel(); } });
+        el.addEventListener("contextmenu", (e) => e.preventDefault());
+        el.addEventListener("keydown", (e) => { if (key === "card" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); this._fireRoom(c.tap_action, "tap"); } });
+      });
+    }
+    static getStubConfig() { return { name: "Sala", icon: "mdi:sofa-outline", lights: [] }; }
+  }
+  if (!customElements.get(RTAG)) customElements.define(RTAG, GlassRoomCard);
+  window.customCards.push({ type: RTAG, name: "Glass Room Card", description: "One room in the same glass as the Home card: lights, temperature, climate, covers and alerts.", preview: false });
   console.info(`%c GLASS-HOME-CARD %c ${VERSION} `, "background:#7a5ae0;color:#fff;border-radius:3px 0 0 3px", "background:#eee;color:#333;border-radius:0 3px 3px 0");
 })();
