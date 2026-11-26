@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.8.1";
+  const VERSION = "0.9.5";
   const HOLD_MS = 600;
 
   const STR = {
@@ -23,6 +23,7 @@
       gMorning: "Buongiorno", gAfternoon: "Buon pomeriggio", gEvening: "Buonasera", gNight: "Buonanotte",
       alarm: "Antifurto", athome: "a casa", away: "fuori",
       powerOut: "Manca la corrente", runtime: "autonomia", emptyDisarmed: "Nessuno in casa e antifurto spento", oneLightEmpty: "1 luce accesa a casa vuota", lightsEmpty: "{n} luci accese a casa vuota",
+      allday: "Tutto il giorno", tomorrow: "domani", noevents: "Nessun impegno", more: "+%s questa settimana",
     },
     en: {
       home: "Home", people: "Come & go", scenes: "Scenes", all: "All",
@@ -34,6 +35,7 @@
       gMorning: "Good morning", gAfternoon: "Good afternoon", gEvening: "Good evening", gNight: "Good night",
       alarm: "Alarm", athome: "at home", away: "away",
       powerOut: "Power is out", runtime: "battery", emptyDisarmed: "Nobody home and the alarm is off", oneLightEmpty: "1 light on in an empty home", lightsEmpty: "{n} lights on in an empty home",
+      allday: "All day", tomorrow: "tomorrow", noevents: "Nothing planned", more: "+%s this week",
     },
   };
 
@@ -99,7 +101,14 @@
 .wrap{display:flex;flex-direction:column;gap:var(--gh-gap);color:var(--gh-fg)}
 .sect{font-size:13px;font-weight:600;color:var(--gh-mut);margin:2px 2px -6px;display:flex;justify-content:space-between;align-items:center}
 .sect .all{font-weight:500;cursor:pointer;padding:4px 0 4px 12px;-webkit-tap-highlight-color:transparent}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gh-rg,10px) var(--gh-tg,10px)}
+.wrap{padding-left:var(--gh-in,0px);padding-right:var(--gh-in,0px)}
+/* margini come l'iPhone: riquadri più stretti, dentro un po' meno spazio perché i nomi ci stiano */
+.wrap[data-inset] .tile{padding:0 12px;gap:8px}
+.wrap[data-inset] .tile .ico{width:26px}
+.wrap[data-inset] .calw{padding:12px 12px 10px}
+.wrap[data-inset] .calw .dn{font-size:36px;margin-bottom:6px}
+.wrap[data-inset] .calw .ev{padding:3px 7px 3px 4px}
 .tile{display:flex;align-items:center;gap:11px;padding:0 14px;height:66px;border-radius:var(--gh-r);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .25s,color .25s,transform .12s;min-width:0;box-sizing:border-box;position:relative}
 .tile.wide{grid-column:span 2}
 .tile .hum{margin-left:auto;display:flex;align-items:center;gap:4px;height:34px;padding:0 12px 0 9px;border-radius:17px;font-size:13.5px;font-weight:600;color:var(--gh-blue);background:rgba(127,127,140,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s;flex:none}
@@ -174,7 +183,7 @@
 .eeb button svg{width:18px;height:18px}
 
 /* scenari */
-.scen{display:grid;gap:8px}
+.scen{display:grid;gap:var(--gh-tg,8px)}
 .sc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:68px;padding:0 4px;border-radius:18px;font-size:12px;font-weight:500;text-align:center;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;position:relative;transition:transform .12s}
 .sc ha-icon{--mdc-icon-size:22px;color:var(--c)}
 .sc.cur{box-shadow:inset 0 0 0 1.5px var(--c)}
@@ -230,14 +239,40 @@
 .wx .slot{position:absolute;inset:0}
 .wx.surf{padding:0;transition:background .45s,border-color .45s}
 .wx.surf:has(.slot.in){background:none;border-color:transparent;box-shadow:none}
-.wx .slot,.cal .slot{opacity:0;transition:opacity .45s ease}
-.wx .snap{position:absolute;inset:0;pointer-events:none;transition:opacity .45s ease}
+.wx .slot,.cal .slot{opacity:0}
+.wx .snap{position:absolute;inset:0;pointer-events:none}
 .wx:has(.slot.in) .snap{opacity:0}
 .wx .slot.in,.cal .slot.in{opacity:1}
 .wx .slot:not(.in)~.tip{opacity:0}
 .wx .tip{transition:opacity .45s ease}
 .wx .slot>*{display:block;height:100%;--ha-card-border-radius:28px;--ha-card-border-width:0;--ha-card-backdrop-filter:none;--ha-card-box-shadow:none}
 .cal{border-radius:var(--gh-r);overflow:hidden;padding:4px 2px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gh-tg,var(--gh-gap))}
+/* meteo affiancato: la fila delle ore della card meteo resta (serve per aprire le previsioni) ma non si vede */
+.duo .wx.side .slot .awc-rail,.duo .wx.side .slot [class^="fc-"],.duo .wx.side .slot [class*=" fc-"]{display:none!important}
+.duo .wx.side .hl{position:absolute;left:14px;bottom:12px;z-index:3;color:#fff;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(0,0,0,.3);pointer-events:none;white-space:nowrap}
+.duo>*{aspect-ratio:1/1;max-width:100%;min-width:0}
+.duo .wx.side{height:auto}
+.duo .wx.side .slot>*{--ha-card-border-radius:var(--gh-r)}
+.duo .wx.side,.duo .calw{border-radius:var(--gh-r)}
+.duo .wx.side .tip{left:14px;right:10px;top:auto;bottom:38px;width:auto;height:auto;padding:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;justify-content:flex-start;gap:5px;font-size:13px;font-weight:600}
+.duo .wx.side .tip ha-icon{--mdc-icon-size:16px;flex:none}
+.duo .wx.side .tip>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.duo .wx.side .tip{align-items:center;z-index:10;transition:none;text-shadow:0 1px 6px rgba(0,0,0,.35);right:6px;gap:4px;font-size:12px}
+.duo .wx.side .tip ha-icon{--mdc-icon-size:14px}
+.duo .wx.side .hl{z-index:10}
+.duo .wx.side .tip ha-icon{margin-top:-1px}
+.calw{display:flex;flex-direction:column;gap:2px;padding:13px 13px 11px;box-sizing:border-box;overflow:hidden;cursor:pointer}
+.calw .wd{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#e5484d}
+.wrap[data-scheme="dark"] .calw .wd{color:#ff6369}
+.calw .dn{font-size:42px;font-weight:300;line-height:1;letter-spacing:-.02em;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.calw .evs{display:flex;flex-direction:column;gap:4px;min-width:0}
+.calw .ev{display:grid;grid-template-columns:4px minmax(0,1fr);column-gap:7px;padding:4px 8px 4px 4px;border-radius:10px;min-width:0;background:color-mix(in srgb,var(--c) 16%,transparent)}
+.calw .ev i{grid-row:1/3;border-radius:2px;background:var(--c)}
+.calw .ev span{font-size:12.5px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.calw .ev small{font-size:11.5px;line-height:1.2;color:var(--gh-mut);font-variant-numeric:tabular-nums}
+.calw .ev0{font-size:13px;color:var(--gh-mut)}
+.calw .more{font-size:11.5px;color:var(--gh-mut);margin-top:auto}
 .cal .slot>*{display:block;--ha-card-background:transparent;--card-background-color:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0;--ha-card-border-color:transparent;--ha-card-backdrop-filter:none}
 .wx .tip{position:absolute;right:14px;top:14px;z-index:3;color:#fff;font-size:12.5px;text-shadow:0 1px 6px rgba(0,0,0,.25);pointer-events:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 9px;border-radius:14px;background:rgba(255,255,255,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);opacity:1}
 .wx .tip ha-icon{--mdc-icon-size:15px}
@@ -284,15 +319,21 @@
        la card misura quanto la pagina sfora lo schermo e se lo toglie con un margine negativo in fondo */
     connectedCallback() {
       this._lock();
-      /* tornando sulla vista la card meteo riparte dal caricamento: fotografia finché non è di nuovo pronta */
+      /* tornando sulla vista la card meteo resta com'era (nasconderla la faceva lampeggiare: riquadro vuoto,
+         poi di nuovo la card); solo se si rimette davvero a caricare, fotografia finché non è pronta */
       const e = this._emb?.weather, cfg = this._config?.weather_card;
       if (e && e.el && e.shown && cfg) {
-        e.shown = false;
-        e.readyAt = 0;
-        const slot = this.shadowRoot && this.shadowRoot.querySelector('[data-slot="weather"]');
-        if (slot) slot.classList.remove("in");
-        this._showSnap(cfg);
-        this._embed("weather", cfg);
+        const reload = () => {
+          if (!e.shown || !e.el.querySelector(".animated-weather-card.loading")) return;
+          e.shown = false;
+          e.readyAt = 0;
+          const slot = this.shadowRoot && this.shadowRoot.querySelector('[data-slot="weather"]');
+          if (slot) slot.classList.remove("in");
+          this._showSnap(cfg);
+          this._embed("weather", cfg);
+        };
+        requestAnimationFrame(reload);
+        setTimeout(reload, 120);
       }
     }
     disconnectedCallback() { this._unlock(); }
@@ -473,10 +514,17 @@
       /* meteo */
       /* meteo: una card esterna (di solito la Animated Weather Card) incorporata così com'è;
          la card decide altezza e angoli e ci appoggia sopra il consiglio del momento */
+      /* «side»: come i widget dell'iPhone, calendario (disegnato qui) a sinistra e meteo a destra, quadrati */
+      if (c.weather_layout === "side" && c.weather_card?.type && c.calendar_card) {
+        const tip = this._tip();
+        const hl = this._hiLo();
+        out.push(`<div class="duo">${this._calTile(act)}<div class="wx surf side"><div class="snap"></div><div class="slot${this._emb?.weather?.shown ? " in" : ""}" data-slot="weather"></div>${hl ? `<div class="hl">${hl}</div>` : ""}${tip ? `<span class="tip" title="${esc(tip.text)}" aria-label="${esc(tip.text)}"><ha-icon icon="${esc(tip.icon)}"></ha-icon><span>${esc(tip.text)}</span></span>` : ""}</div></div>`);
+      } else {
       if (c.calendar_card?.type && (!c.calendar_hide_empty || this._calendarHasEvents())) out.push(`<div class="cal surf"><div class="slot${this._emb?.calendar?.shown ? " in" : ""}" data-slot="calendar"></div></div>`);
       if (c.weather_card?.type) {
         const tip = this._tip();
         out.push(`<div class="wx surf" style="height:${Number(c.weather_height) || 160}px"><div class="snap"></div><div class="slot${this._emb?.weather?.shown ? " in" : ""}" data-slot="weather"></div>${tip ? `<span class="tip"><ha-icon icon="${esc(tip.icon)}"></ha-icon>${esc(tip.text)}</span>` : ""}</div>`);
+      }
       }
 
       /* riquadri */
@@ -499,7 +547,10 @@
         const unit = h.states[c.solar_power_entity]?.attributes.unit_of_measurement || "W";
         const on = p != null && p * (unit === "kW" ? 1000 : 1) > (c.solar_min_power ?? 10);
         const kwh = e != null ? `${this._fmt(e, 2)} kWh` : "";
-        const v = on ? [`${this._fmt(p, unit === "kW" ? 2 : 0)} ${unit}`, kwh].filter(Boolean).join(" · ") : [this._t("stopped"), kwh].filter(Boolean).join(" · ");
+        /* corto (riquadri stretti): mentre produce la potenza, da fermo i kWh di oggi; lo stato lo dice l'icona */
+        const v = c.solar_compact
+          ? on ? `${this._fmt(p, unit === "kW" ? 2 : 0)} ${unit}` : e != null ? `${this._fmt(e, 1)} kWh ${this._t("today")}` : this._t("stopped")
+          : on ? [`${this._fmt(p, unit === "kW" ? 2 : 0)} ${unit}`, kwh].filter(Boolean).join(" · ") : [this._t("stopped"), kwh].filter(Boolean).join(" · ");
         tiles.push(`<div class="tile surf${on ? " on" : ""}" style="--c:var(--gh-sun)" ${act("solar", c.solar_tap_action, c.solar_hold_action, c.solar_power_entity)}>
           <div class="ico">${SVG.solar}</div><div class="t"><div class="n">${esc(c.solar_name || this._t("solar"))}</div><div class="v">${esc(v)}</div></div></div>`);
       }
@@ -599,7 +650,8 @@
       }
 
       const mt = Number(c.margin_top) || 0;
-      this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${mt ? ` style="margin-top:${mt}px"` : ""}>${out.join("")}</div>`;
+      /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file */
+      this.shadowRoot.innerHTML = `<style>${CSS}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${c.inset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${c.inset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
       this._wire();
       this._attachWeather();
       if (this._locked && this._fitPx) this._setFit(this._fitPx);
@@ -727,6 +779,99 @@
       });
     }
 
+    /* calendari che chi guarda può vedere (condizioni «user» della card calendario), col loro colore */
+    _calEntities() {
+      const h = this._hass, cc = this._config.calendar_card || {};
+      return (cc.entities || []).map((e) => (typeof e === "string" ? { entity: e } : e)).filter((e) => {
+        const vis = e.visibility || [];
+        return h.states[e.entity] && !vis.some((v) => v.condition === "user" && !(v.users || []).includes(h.user?.id));
+      }).map((e) => ({ id: e.entity, color: e.color || "var(--gh-blue)" }));
+    }
+
+    /* prossimi impegni dei calendari (calendar.get_events), riletti quando un calendario cambia
+       o ogni 10 minuti; se il servizio non risponde bastano gli attributi del prossimo evento */
+    _loadEvents() {
+      const h = this._hass, cc = this._config.calendar_card || {};
+      const ents = this._calEntities();
+      const key = ents.map((e) => { const s = h.states[e.id]; return `${e.id}:${s?.state}:${s?.attributes.start_time || ""}`; }).join("|") + ":" + Math.floor(Date.now() / 600000);
+      if (key === this._calKey) return;
+      this._calKey = key;
+      const parse = (v) => (String(v).length <= 10 ? new Date(`${v}T00:00:00`) : new Date(String(v).replace(" ", "T")));
+      const done = (list) => {
+        const raw = list.map((x) => ({ summary: x.summary, start: x.start, end: x.end, color: x.color }));
+        try { localStorage.setItem(this._calStoreKey(), JSON.stringify(raw)); } catch (_e) { /* niente memoria */ }
+        const ev = this._parseEvents(raw);
+        if (JSON.stringify(ev.map((x) => [x.summary, x.start])) === JSON.stringify((this._calEvents || []).map((x) => [x.summary, x.start])) && this._calEvents) return;
+        this._calEvents = ev;
+        this._render();
+      };
+      const fallback = () => done(ents.map((e) => { const a = h.states[e.id].attributes; return a.start_time ? { summary: a.message, start: a.all_day ? String(a.start_time).slice(0, 10) : a.start_time, end: a.all_day ? String(a.end_time).slice(0, 10) : a.end_time, color: e.color } : null; }).filter(Boolean));
+      if (!ents.length) { this._calEvents = []; return; }
+      h.callWS({ type: "call_service", domain: "calendar", service: "get_events", target: { entity_id: ents.map((e) => e.id) }, service_data: { duration: { days: Number(cc.days_to_show) || 7 } }, return_response: true })
+        .then((r) => {
+          const resp = (r && r.response) || {}, list = [];
+          ents.forEach((e) => (resp[e.id]?.events || []).forEach((ev) => list.push({ ...ev, color: e.color })));
+          done(list);
+        })
+        .catch(fallback);
+    }
+
+    /* massima e minima di oggi dalle previsioni giornaliere del meteo (una sola iscrizione) */
+    _hiLo() {
+      const h = this._hass, id = this._config.weather_card?.entity;
+      if (!id || !h.connection?.subscribeMessage) return "";
+      if (this._fcFor !== id) {
+        this._fcFor = id;
+        if (this._fcUnsub) { this._fcUnsub.then((u) => typeof u === "function" && u()).catch(() => {}); }
+        this._fcUnsub = h.connection.subscribeMessage((m) => {
+          const d = (m && m.forecast && m.forecast[0]) || null;
+          const v = d && d.temperature != null ? `↑ ${Math.round(d.temperature)}° ↓ ${d.templow != null ? Math.round(d.templow) + "°" : "–"}` : "";
+          if (v !== this._hl) { this._hl = v; try { localStorage.setItem("glass-home-card:hl:" + id, v); } catch (_e) { /* niente memoria */ } this._render(); }
+        }, { type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: id });
+        this._fcUnsub.catch(() => {});
+      }
+      if (this._hl == null) { try { this._hl = localStorage.getItem("glass-home-card:hl:" + id) || ""; } catch (_e) { this._hl = ""; } }
+      return this._hl || "";
+    }
+
+    _calStoreKey() { return "glass-home-card:cal:" + (this._hass?.user?.id || "") + ":" + this._calEntities().map((e) => e.id).join(","); }
+    _parseEvents(list) {
+      const parse = (v) => (String(v).length <= 10 ? new Date(`${v}T00:00:00`) : new Date(String(v).replace(" ", "T")));
+      const now = Date.now();
+      return list
+        .map((x) => ({ ...x, s: parse(x.start), e: x.end ? parse(x.end) : parse(x.start), all: String(x.start).length <= 10 }))
+        .filter((x) => !isNaN(x.s) && x.e.getTime() > now)
+        .sort((a, b) => a.s - b.s);
+    }
+
+    _calTile(act) {
+      const c = this._config, cc = c.calendar_card || {};
+      const lang = this._hass.locale?.language || this._hass.language || "it";
+      const now = new Date();
+      this._loadEvents();
+      if (!this._calEvents) {
+        try { const raw = JSON.parse(localStorage.getItem(this._calStoreKey()) || "null"); if (raw) this._calEvents = this._parseEvents(raw); } catch (_e) { /* niente memoria */ }
+      }
+      const evs = this._calEvents || [];
+      const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const today = day(now), tomorrow = today + 86400000;
+      const when = (x) => {
+        const d = day(x.s) < today ? today : day(x.s);
+        if (d === today) return x.all ? this._t("allday") : x.s.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+        if (d === tomorrow) return this._t("tomorrow");
+        return x.s.toLocaleDateString(lang, { weekday: "short" });
+      };
+      const shown = evs.slice(0, 2);
+      const rows = shown.length
+        ? `<div class="evs">${shown.map((x) => `<div class="ev" style="--c:${esc(x.color)}"><i></i><span>${esc(x.summary || "")}</span><small>${esc(when(x))}</small></div>`).join("")}</div>`
+        : `<div class="ev0">${this._calEvents ? this._t("noevents") : ""}</div>`;
+      const more = evs.length - shown.length;
+      const wd = now.toLocaleDateString(lang, { weekday: "long" });
+      return `<div class="calw surf" ${act("calendar", c.calendar_tap_action || cc.tap_action || { action: "none" })}>
+        <div class="wd">${esc(wd)}</div><div class="dn">${now.getDate()}</div>${rows}
+        ${more > 0 && shown.length < 2 ? `<div class="more">${esc(this._t("more").replace("%s", more))}</div>` : ""}</div>`;
+    }
+
     _tip() {
       const h = this._hass, c = this._config;
       for (const j of [1, 2]) {
@@ -819,7 +964,7 @@
         if (awc) drawn = drawn && !awc.classList.contains("loading");
         if (drawn && !e.readyAt) e.readyAt = performance.now();
         if (!drawn) e.readyAt = 0;
-        const settled = drawn && performance.now() - e.readyAt > (awc ? 350 : 0);
+        const settled = drawn && performance.now() - e.readyAt > (awc ? 150 : 0);
         if (settled || performance.now() - t0 > 4000) {
           e.shown = true;
           if (name === "weather") setTimeout(() => this._saveSnap(e, cfg), 3000);
@@ -895,6 +1040,11 @@
           ] } } },
           { name: "show_titles", selector: { boolean: {} } },
           { name: "compact", selector: { boolean: {} } },
+          { name: "inset", selector: { number: { min: 0, max: 40, step: 1, unit_of_measurement: "px", mode: "box" } } },
+          { name: "tile_gap", selector: { number: { min: 0, max: 40, step: 1, unit_of_measurement: "px", mode: "box" } } },
+          { name: "row_gap", selector: { number: { min: 0, max: 40, step: 1, unit_of_measurement: "px", mode: "box" } } },
+          { name: "solar_compact", selector: { boolean: {} } },
+          { name: "card_css", selector: { text: { multiline: true } } },
           { name: "lock_scroll", selector: { boolean: {} } },
           { name: "debug_fit", selector: { boolean: {} } },
           { name: "margin_top", selector: { number: { min: -80, max: 40, step: 2, unit_of_measurement: "px", mode: "box" } } },
@@ -928,6 +1078,7 @@
             { name: "calendar_card", selector: { object: {} } },
             { name: "calendar_hide_empty", selector: { boolean: {} } },
             { name: "weather_height", selector: { number: { min: 110, max: 260, step: 5, unit_of_measurement: "px", mode: "box" } } },
+          { name: "weather_layout", selector: { select: { mode: "dropdown", options: [{ value: "stack", label: "Calendario sopra, meteo largo / Stacked" }, { value: "side", label: "Affiancati, calendario a sinistra / Side by side" }] } } },
             { name: "tip_1_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
             { name: "tip_1_text", selector: { text: {} } },
             { name: "tip_2_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
@@ -992,13 +1143,13 @@
     solar_power_entity: "Potenza / Power", solar_energy_entity: "Energia di oggi / Energy today", solar_min_power: "Acceso sopra / On above", solar_tap_action: "Tocco / Tap",
     person_1: "Persona 1 / Person 1", person_2: "Persona 2 / Person 2", person_1_tap_action: "Tocco persona 1", person_2_tap_action: "Tocco persona 2",
     big_enter_buttons: "Tasti Entra/Esci grandi (per la macchina) / Big Enter/Leave buttons", enter_tap_action: "Tasto Entra-Esci / Enter-Leave", activity_entities: "Giri in corso (icona animata) / Running trips", activity_idle_state: "Stato a riposo / Idle state", activity_owner_entity: "Testo che comincia con chi ha lanciato il giro / Text starting with who started it", activity_owner_for: "Giri a cui si riferisce quel testo / Trips that text describes", activity_tap_action: "Tocco sull icona del giro / Trip icon tap", show_box: "Tasto box / Car button", box_tap_action: "Tasto box: tocco",
-    scenes_active_since: "Scenario attivo fino al cambio di / Active until this changes", margin_top: "Margine in alto / Top margin", compact: "Compatta (per stare in uno schermo) / Compact", debug_fit: "Diagnosi adattamento (riga di misure) / Fit diagnostics", lock_scroll: "Niente scorrimento sul telefono (la pagina si adatta allo schermo) / No scrolling on phones", calendar_hide_empty: "Nascondi il calendario se non ci sono impegni / Hide when empty",
+    scenes_active_since: "Scenario attivo fino al cambio di / Active until this changes", margin_top: "Margine in alto / Top margin", compact: "Compatta (per stare in uno schermo) / Compact", inset: "Rientro dai lati / Side inset", tile_gap: "Spazio fra riquadri affiancati / Gap between tiles", row_gap: "Spazio fra le righe di riquadri / Gap between tile rows", solar_compact: "Fotovoltaico con testo corto / Short solar text", card_css: "Ritocchi di stile (CSS) / Extra CSS", debug_fit: "Diagnosi adattamento (riga di misure) / Fit diagnostics", lock_scroll: "Niente scorrimento sul telefono (la pagina si adatta allo schermo) / No scrolling on phones", calendar_hide_empty: "Nascondi il calendario se non ci sono impegni / Hide when empty",
     scene_trigger: "Avvio / Run with", all_tap_action: "«Tutti» / «All»",
     show_greeting: "Mostra il saluto / Show greeting", title: "Titolo fisso al posto del saluto (altre viste) / Fixed title instead of the greeting", subtitle_ok: "Sottotitolo quando non c'è niente da dire / Subtitle when all is fine", subtitle_entity: "Sottotitolo preso da un sensore / Subtitle from a sensor", subtitle_accent_entity: "Sottotitolo in arancio quando è acceso / Orange subtitle while on", greeting_entity: "Fascia oraria / Time-of-day entity",
     greeting_map: "Saluto per stato: mattino=Buongiorno, … / Greeting per state", alarm_entity: "Antifurto / Alarm",
     alarm_names: "Nomi antifurto: armed_home=No Box, … / Alarm state names", alert_entities: "Avvisi nel sottotitolo / Alerts in the subtitle", alert_names: "Testi avvisi: entità=Testo, … / Alert texts", lights_entity: "Gruppo luci (accese a casa vuota) / Lights group", power_fail_entity: "Guasto rete / Power failure", ups_status_entity: "Stato UPS / UPS status", ups_runtime_entity: "Autonomia UPS / UPS runtime", subtitle_people: "Mostra l'altra persona / Show the other person",
     greeting_tap_action: "Tocco / Tap", greeting_hold_action: "Pressione lunga / Hold",
-    weather_card: "Card meteo (configurazione) / Weather card config", calendar_card: "Card calendario, sopra il meteo / Calendar card, above the weather", weather_height: "Altezza / Height",
+    weather_card: "Card meteo (configurazione) / Weather card config", calendar_card: "Card calendario, sopra il meteo / Calendar card, above the weather", weather_height: "Altezza / Height", weather_layout: "Disposizione di meteo e calendario / Weather and calendar layout",
     tip_1_entity: "Consiglio 1 (quando è acceso) / Tip 1", tip_1_text: "Testo consiglio 1", tip_2_entity: "Consiglio 2 / Tip 2", tip_2_text: "Testo consiglio 2",
   };
   for (let i = 1; i <= 6; i++) Object.assign(LABELS, { [`pill_${i}_entity`]: `Distintivo ${i} / Pill ${i}`, [`pill_${i}_icon`]: "Icona / Icon", [`pill_${i}_tap_action`]: "Tocco / Tap" });
@@ -1122,6 +1273,7 @@
       } else if (tab === "weather") {
         body.appendChild(this._form([
           { name: "weather_height", selector: { number: { min: 110, max: 260, step: 5, unit_of_measurement: "px", mode: "box" } } },
+          { name: "weather_layout", selector: { select: { mode: "dropdown", options: [{ value: "stack", label: "Calendario sopra, meteo largo / Stacked" }, { value: "side", label: "Affiancati, calendario a sinistra / Side by side" }] } } },
           { name: "tip_1_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
           { name: "tip_1_text", selector: { text: {} } },
           { name: "tip_2_entity", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
