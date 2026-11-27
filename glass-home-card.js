@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.9.5";
+  const VERSION = "0.9.7";
   const HOLD_MS = 600;
 
   const STR = {
@@ -261,6 +261,7 @@
 .duo .wx.side .tip{align-items:center;z-index:10;transition:none;text-shadow:0 1px 6px rgba(0,0,0,.35);right:6px;gap:4px;font-size:12px}
 .duo .wx.side .tip ha-icon{--mdc-icon-size:14px}
 .duo .wx.side .hl{z-index:10}
+.duo .wx.side .slot:not(.in)~.tip{opacity:1}
 .duo .wx.side .tip ha-icon{margin-top:-1px}
 .calw{display:flex;flex-direction:column;gap:2px;padding:13px 13px 11px;box-sizing:border-box;overflow:hidden;cursor:pointer}
 .calw .wd{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#e5484d}
@@ -650,8 +651,10 @@
       }
 
       const mt = Number(c.margin_top) || 0;
+      // inset 0 conta come impostato (riquadri compatti, margine dato dal tema)
+      const hasInset = c.inset != null && c.inset !== "";
       /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file */
-      this.shadowRoot.innerHTML = `<style>${CSS}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${c.inset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${c.inset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
+      this.shadowRoot.innerHTML = `<style>${CSS}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${hasInset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${hasInset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
       this._wire();
       this._attachWeather();
       if (this._locked && this._fitPx) this._setFit(this._fitPx);
@@ -738,7 +741,11 @@
         color = open ? "#e53935" : "var(--gh-ok)";
         const kind = dom === "lock" ? "lock" : dc === "garage_door" || dc === "garage" ? "garage" : dc === "window" ? "window" : "door";
         icon = icon || { lock: open ? "mdi:lock-open-variant" : "mdi:lock", garage: open ? "mdi:garage-open-variant" : "mdi:garage-variant", window: open ? "mdi:window-open-variant" : "mdi:window-closed-variant", door: open ? "mdi:door-open" : "mdi:door-closed" }[kind];
-        text = text ?? (ents.length > 1 ? String(ents.filter((e) => ["on", "open", "opening", "unlocked", "unlocking"].includes(h.states[e].state)).length) : "");
+        const openEnts = ents.filter((e) => ["on", "open", "opening", "unlocked", "unlocking"].includes(h.states[e].state));
+        // pill_N_names: "entità=F, entità=D" → mostra le sigle di quelle aperte (niente se tutto chiuso) invece del numero
+        const names = this._map(c[`pill_${i}_names`]);
+        if (Object.keys(names).length) text = text ?? openEnts.map((e) => names[e] ?? (h.states[e].attributes.friendly_name || e)).join(" ");
+        text = text ?? (ents.length > 1 ? String(openEnts.length) : "");
       } else if (["media_player", "switch", "input_boolean", "fan"].includes(dom)) {
         // acceso/spento: colorata da accesa; per i media player accanto c'è l'app o l'ingresso
         const isOn = (e) => !["off", "unavailable", "unknown", "standby"].includes(h.states[e].state);
@@ -938,7 +945,11 @@
         if (!html) return;
         const root = holder.shadowRoot || holder.attachShadow({ mode: "open" });
         /* le regole scritte per il tag della card valgono per il contenitore della fotografia */
-        root.innerHTML = `<div class="awc-snap-root" style="display:block;height:100%">${html.replace(/(^|[\s,}])animated-weather-card(?=[\s{.:\[>])/g, "$1.awc-snap-root")}</div>`;
+        /* la fotografia è in un contenitore a parte: le regole della card (meteo affiancato senza la riga
+           delle ore) non ci arrivano, vanno ripetute qui, se no all'apertura si vede un'altra impaginazione */
+        const side = this._config?.weather_layout === "side";
+        const fix = side ? `<style>.awc-rail,[class^="fc-"],[class*=" fc-"]{display:none!important}</style>` : "";
+        root.innerHTML = `${fix}<div class="awc-snap-root" style="display:block;height:100%${side ? ";--ha-card-border-radius:var(--gh-r)" : ""}">${html.replace(/(^|[\s,}])animated-weather-card(?=[\s{.:\[>])/g, "$1.awc-snap-root")}</div>`;
       } catch (_e) { /* niente fotografia */ }
     }
     _embed(name, cfg) {
@@ -1071,6 +1082,7 @@
           { type: "expandable", name: "", title: "Distintivi / Pills", schema: [1, 2, 3, 4, 5, 6].flatMap((i) => [
             { name: `pill_${i}_entity`, selector: { entity: { multiple: true } } },
             { name: `pill_${i}_icon`, selector: { icon: {} } },
+            { name: `pill_${i}_names`, selector: { text: {} } },
             { name: `pill_${i}_tap_action`, selector: { ui_action: {} } },
           ]) },
           { type: "expandable", name: "", title: "Meteo / Weather", schema: [
@@ -1152,7 +1164,7 @@
     weather_card: "Card meteo (configurazione) / Weather card config", calendar_card: "Card calendario, sopra il meteo / Calendar card, above the weather", weather_height: "Altezza / Height", weather_layout: "Disposizione di meteo e calendario / Weather and calendar layout",
     tip_1_entity: "Consiglio 1 (quando è acceso) / Tip 1", tip_1_text: "Testo consiglio 1", tip_2_entity: "Consiglio 2 / Tip 2", tip_2_text: "Testo consiglio 2",
   };
-  for (let i = 1; i <= 6; i++) Object.assign(LABELS, { [`pill_${i}_entity`]: `Distintivo ${i} / Pill ${i}`, [`pill_${i}_icon`]: "Icona / Icon", [`pill_${i}_tap_action`]: "Tocco / Tap" });
+  for (let i = 1; i <= 6; i++) Object.assign(LABELS, { [`pill_${i}_entity`]: `Distintivo ${i} / Pill ${i}`, [`pill_${i}_icon`]: "Icona / Icon", [`pill_${i}_names`]: "Sigle di chi è aperto (entità=F, entità=D) / Short names of open ones", [`pill_${i}_tap_action`]: "Tocco / Tap" });
   for (let i = 1; i <= 4; i++) Object.assign(LABELS, {
     [`scene_${i}_script`]: "Script", [`scene_${i}_name`]: "Nome / Name", [`scene_${i}_name_entity`]: "Nome da entità / Name from entity",
     [`scene_${i}_icon`]: "Icona / Icon", [`scene_${i}_color`]: "Colore (#e53935, red…) / Color", [`scene_${i}_icon_map`]: "Icona per stato: stato=mdi:icona, … / Icon per state",[`scene_${i}_only_home`]: "Solo a chi è a casa / Only when at home", [`scene_${i}_highlight`]: "In evidenza / Highlight",
