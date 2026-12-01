@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.13.1";
+  const VERSION = "0.13.2";
   const HOLD_MS = 600;
 
   const STR = {
@@ -616,13 +616,18 @@
     const short = { cleaning: T.homeClean(room), paused: T.homePause, returning: T.homeBack, washing: T.homeWash, error: T.homeErr, water: T.homeWater }[k] || "";
     /* modalità: CleanGenius (select cleangenius ≠ off) oppure Personalizzata (cleaning_mode) */
     const gs = h.states[ids.genius]?.state, gm = h.states[ids.gmode], cm = h.states[ids.cmode];
-    let genius = !BAD.includes(gs) && gs !== "off", deep = gs === "deep_cleaning";
+    const snake = (x) => String(x || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    /* durante la pulizia le select del robot sono «non disponibili»: la modalità in uso si legge dagli attributi */
+    const modeRO = running || (BAD.includes(gs) && BAD.includes(cm?.state));
+    let genius = !BAD.includes(gs) ? gs !== "off" : a.cleangenius_cleaning === true || (!!a.cleangenius && snake(a.cleangenius) !== "off");
+    let deep = !BAD.includes(gs) ? gs === "deep_cleaning" : snake(a.cleangenius) === "deep_cleaning";
+    const gmNow = !BAD.includes(gm?.state) ? gm?.state : snake(a.cleangenius_mode), cmNow = !BAD.includes(cm?.state) ? cm?.state : snake(a.cleaning_mode);
     if (pend.rgenius) genius = pend.rgenius.v;
     if (pend.rdeep) deep = pend.rdeep.v;
     const p = running && k !== "washing" ? Math.min(1, prog / 100) : k === "drying" && a.drying_progress ? Math.min(1, Number(a.drying_progress) / 100) : 0;
     return { ids, T, k, running, alert, prog, room, rooms, zones: robotZones(c), bat, lastTxt, worst, detail, line, short, color, genius, deep,
-      gmode: pend.rgmode?.v ?? gm?.state, gmodeOpts: BAD.includes(gm?.state) ? [] : gm?.attributes.options || [],
-      cmode: pend.rcmode?.v ?? cm?.state, cmodeOpts: cm?.attributes.options || Object.keys(T.cmodes), offline,
+      gmode: pend.rgmode?.v ?? gmNow, gmodeOpts: BAD.includes(gm?.state) ? [] : gm?.attributes.options || [],
+      cmode: pend.rcmode?.v ?? cmNow, cmodeOpts: BAD.includes(cm?.state) ? Object.keys(T.cmodes) : cm?.attributes.options || Object.keys(T.cmodes), offline, modeRO,
       wake: running ? 30000 : 0,
       ring: { color, noring: !(running && k !== "washing") && k !== "drying", p, on: k !== "docked" && k !== "idle", alert, svg: SVG_ROBOT, k: "robot" } };
   };
@@ -2070,6 +2075,7 @@
 .seg2 button{flex:1;height:30px;border:0;border-radius:9px;background:none;color:var(--gh-mut);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer}
 .seg2 button[aria-pressed="true"]{background:var(--a-panel);color:var(--gh-fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .tgl-row{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}
+.ro{flex:1;min-width:0;font-size:14px;font-weight:600;padding:6px 0}
 .tgl{width:46px;height:28px;border-radius:14px;border:0;padding:0;background:var(--a-chip);position:relative;cursor:pointer;flex:none;transition:background .2s}
 .tgl i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .tgl[aria-checked="true"]{background:var(--gh-blue,#2f72d9)}
@@ -2352,6 +2358,10 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         ? `<div class="row2"><label></label><div class="modes" data-row="rg">${gOpts.map((o) => btn("data-rgmode", o, T.gmodes[o] || o, o === gCur, "bl")).join("")}</div></div>
           <div class="row2"><label></label><div class="tgl-row"><span>${esc(T.deep)}</span><button data-rdeep class="tgl" role="switch" aria-checked="${r.deep}" aria-label="${esc(T.deep)}"${dis}><i></i></button></div></div>`
         : `<div class="row2"><label></label><div class="modes" data-row="rc">${r.cmodeOpts.map((o) => btn("data-rcmode", o, T.cmodes[o] || o, o === r.cmode, "bl")).join("")}</div></div>`;
+      /* mentre pulisce la modalità non si cambia: si mostra quella in uso */
+      const modeTxt = r.genius
+        ? [T.genius, T.gmodes[r.gmode] || "", r.deep ? T.deep : ""].filter(Boolean).join(" · ")
+        : [T.custom, T.cmodes[r.cmode] || ""].filter(Boolean).join(" · ");
       const acts = r.running
         ? `${r.k === "paused" ? `<button class="go rb" data-ract="resume"${dis}>${esc(T.resume)}</button>` : `<button data-ract="pause"${dis}>${esc(T.pause)}</button>`}<button data-ract="home"${dis}>${esc(T.home)}</button><button data-ract="stop"${dis}>${esc(T.stop)}</button>`
         : `<button class="go rb" data-ract="start"${dis}>${esc(T.start)}</button>${this._hass.states[r.ids.empty] ? `<button data-ract="empty"${dis}>${esc(T.empty)}</button>` : ""}${this._hass.states[r.ids.dry] ? `<button data-ract="dry"${dis}>${esc(T.dry)}</button>` : ""}`;
@@ -2363,8 +2373,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         ${r.running && r.k !== "washing" ? `<div class="bar"><i style="width:${Math.round(r.prog)}%"></i></div>` : ""}
         <div class="facts"><div><small>${esc(T.battery)}</small><span>${r.bat != null ? `${r.bat}%` : "–"}</span></div><div><small>${esc(T.last)}</small><span>${esc(r.lastTxt || "–")}</span></div><div><small>${esc(T.parts)}</small><span class="${r.worst && r.worst[1] < 10 ? "low" : ""}">${esc(parts)}</span></div></div>
         ${where}
-        <div class="row2"><label>${esc(T.mode)}</label><div class="seg2"><button data-rgen="1" aria-pressed="${r.genius}"${dis}>${esc(T.genius)}</button><button data-rgen="0" aria-pressed="${!r.genius}"${dis}>${esc(T.custom)}</button></div></div>
-        ${sub}
+        ${r.modeRO ? `<div class="row2"><label>${esc(T.mode)}</label><div class="ro">${esc(modeTxt)}</div></div>` : `<div class="row2"><label>${esc(T.mode)}</label><div class="seg2"><button data-rgen="1" aria-pressed="${r.genius}"${dis}>${esc(T.genius)}</button><button data-rgen="0" aria-pressed="${!r.genius}"${dis}>${esc(T.custom)}</button></div></div>
+        ${sub}`}
         ${this._rerr ? `<div class="v alert">${esc(this._rerr)}</div>` : ""}
         <div class="acts">${acts}</div>
         <div class="v note">${esc(T.detailsHint)}</div>
