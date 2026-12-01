@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.11.1";
+  const VERSION = "0.11.3";
   const HOLD_MS = 600;
 
   const STR = {
@@ -335,7 +335,7 @@
     it: {
       appliances: "Elettrodomestici", allIdle: "Tutto fermo", oven: "Forno", ovenAlarm: "Forno in allarme", upper: "sopra", lower: "sotto", upperT: "Sopra", lowerT: "Sotto",
       off: "Spento", pre: "Preriscalda", cook: "In cottura", free: "In cottura", pause: "In pausa", done: "Pronto", unav: "Non raggiungibile", alarm: "Allarme", both: "Due vani",
-      readyShort: "pronto", lineOff: "Scegli modalità, temperatura e timer, poi Avvia", linePre: (t, s) => `Sta scaldando: ${t}° su ${s}°`,
+      readyShort: "pronto", lineOff: "Scegli modalità e temperatura, poi Avvia", noTimerStart: "Parte senza timer: lo metti quando inforni, a forno acceso.", noTimerFail: "Avvio senza timer non riuscito, il forno non è partito", linePre: (t, s) => `Sta scaldando: ${t}° su ${s}°`,
       lineCook: (l, e) => `Mancano ${l} · finisce alle ${e}`, lineFree: (m) => `Acceso da ${m} · senza timer`, linePause: "In pausa", lineDone: "Finito", lineUnav: "Il forno non risponde",
       inside: "dentro", target: "obiettivo", isOff: "spento", lock: "Blocco bambini", doorLate: (m) => `Sportello aperto da ${m} con il forno acceso`, alarmLine: (c) => `Il forno segnala un allarme (${c})`,
       mode: "Modalità", temp: "Temperatura", timer: "Timer", noTimer: "Senza timer", start: "Avvia", stop: "Ferma", lightOn: "Accendi luce", lightOff: "Spegni luce",
@@ -345,7 +345,7 @@
     en: {
       appliances: "Appliances", allIdle: "All idle", oven: "Oven", ovenAlarm: "Oven alarm", upper: "top", lower: "bottom", upperT: "Top", lowerT: "Bottom",
       off: "Off", pre: "Preheating", cook: "Cooking", free: "Cooking", pause: "Paused", done: "Done", unav: "Unavailable", alarm: "Alarm", both: "Both cavities",
-      readyShort: "done", lineOff: "Pick mode, temperature and timer, then Start", linePre: (t, s) => `Heating: ${t}° of ${s}°`,
+      readyShort: "done", lineOff: "Pick mode and temperature, then Start", noTimerStart: "Starts without a timer: set one when the food goes in.", noTimerFail: "Could not start without a timer, the oven did not start", linePre: (t, s) => `Heating: ${t}° of ${s}°`,
       lineCook: (l, e) => `${l} left · ends at ${e}`, lineFree: (m) => `On for ${m} · no timer`, linePause: "Paused", lineDone: "Finished", lineUnav: "The oven does not answer",
       inside: "inside", target: "target", isOff: "off", lock: "Child lock", doorLate: (m) => `Door open for ${m} with the oven on`, alarmLine: (c) => `The oven reports an alarm (${c})`,
       mode: "Mode", temp: "Temperature", timer: "Timer", noTimer: "No timer", start: "Start", stop: "Stop", lightOn: "Light on", lightOff: "Light off",
@@ -1779,6 +1779,7 @@
 .bar{height:6px;border-radius:3px;background:var(--a-track);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--c);transition:width .6s ease}
 .row2{display:flex;align-items:center;gap:8px;min-width:0}
+.row2[hidden]{display:none}
 .row2>label{font-size:12.5px;color:var(--gh-mut);width:84px;flex:none}
 .big{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .big b{font-size:30px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -2120,7 +2121,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (!open) return `<div class="ban mini${m.alert ? " alert" : ""}" style="--c:${v.color}">${head}</div>`;
       return `<div class="ban${m.alert ? " alert" : ""}" style="--c:${v.color}">
         ${head}
-        ${this._lockRow("oven", unav)}
+        ${this._lockRow("oven", unav || (remoteOff && !v.on))}
         ${m.dual ? `<div class="cavs">${tab("up", T.upperT, m.up)}${tab("low", T.lowerT, m.lo)}</div>` : ""}
         <div class="row2"><div class="big"><b>${v.temp != null ? Math.round(v.temp) + "°" : "—"}</b><span>${v.on ? `${m.dual ? where.trim() : T.inside} · ${T.target} ${v.set ?? "–"}°` : T.isOff}</span></div>${lock ? `<div class="flags"><i>${esc(T.lock)}</i></div>` : ""}</div>
         ${m.doorLate ? `<div class="v alert">${esc(T.doorLate(T.min(doorMin)))}</div>` : ""}
@@ -2130,7 +2131,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         <div class="ctl">
           <div class="row2"><label>${T.mode}</label><div class="modes" data-row="om${n}">${opts.map((o) => `<button data-mode="${esc(o)}" aria-pressed="${o === curMode}"${dis}>${esc(modeLabel(h, o))}</button>`).join("")}</div></div>
           <div class="row2"><label>${T.temp}</label><div class="step"><button data-step="set" data-d="-5" aria-label="−5 °C"${dis}>−</button><output class="${pset ? "pend" : ""}">${setV != null ? `${setV} °C` : "—"}</output><button data-step="set" data-d="5" aria-label="+5 °C"${dis}>+</button></div></div>
-          <div class="row2"><label>${T.timer}</label><div class="step"><button data-step="time" data-d="-5" aria-label="−5 min"${dis}>−</button><output class="${ptime ? "pend" : ""}">${esc(timeV ? T.min(timeV) : T.noTimer)}</output><button data-step="time" data-d="5" aria-label="+5 min"${dis}>+</button></div></div>
+          ${v.on ? "" : `<div class="v note">${esc(T.noTimerStart)}</div>`}
+          <div class="row2"${v.on ? "" : " hidden"}><label>${T.timer}</label><div class="step"><button data-step="time" data-d="-5" aria-label="−5 min"${dis}>−</button><output class="${ptime ? "pend" : ""}">${esc(timeV ? T.min(timeV) : T.noTimer)}</output><button data-step="time" data-d="5" aria-label="+5 min"${dis}>+</button></div></div>
         </div>
         ${remoteOff ? `<div class="v note">${esc(T.remoteOff)}</div>` : ""}
         ${this._err ? `<div class="v alert">${esc(this._err)}</div>` : ""}
@@ -2140,7 +2142,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
 
     _wireOven(m) {
       if (!m) return;
-      const root = this.shadowRoot, h = this._hass, c = this._config;
+      const root = this.shadowRoot, h = this._hass, c = this._config, T = astr(h);
       const low = () => m.dual && m.lo && this._cav === "low";
       const id = () => (low() ? m.lids : m.ids);
       root.querySelectorAll("[data-toggle]").forEach((el) => {
@@ -2172,7 +2174,20 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       }));
       root.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => {
         const a = b.dataset.act;
-        if (a === "start") this._call("button", "press", { entity_id: id().start });
+        /* Avvia sempre senza timer: senza una durata scelta LocalThings userebbe quella predefinita della modalità
+           (es. 30 min, che contano anche il preriscaldo). Prima si manda durata 0, poi Avvia; il timer si mette dopo, a forno acceso */
+        if (a === "start") {
+          const ids = id();
+          this._touchUnlock();
+          Promise.resolve(this._hass.callService("number", "set_value", { entity_id: ids.cook_time, value: 0 }))
+            .then(() => this._call("button", "press", { entity_id: ids.start }))
+            .catch((e) => {
+              this._err = `${T.noTimerFail}: ${e?.message || e}`;
+              clearTimeout(this._errT);
+              this._errT = setTimeout(() => { this._err = ""; this._sig = ""; this._render(); }, 10000);
+              this._sig = ""; this._render();
+            });
+        }
         if (a === "stop") this._call("button", "press", { entity_id: id().stop });
         if (a === "light") {
           /* il forno ci mette qualche secondo: il tasto dice «Accendo…» finché la luce non cambia davvero */
