@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.11.3";
+  const VERSION = "0.12.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -505,6 +505,127 @@
       idleText: set1 != null ? `${T.fridge.toLowerCase()} ${degTxt(set1)}` : "",
       ring: { color, noring: true, on: !offline, alert, svg: SVG_FRIDGE, k: "fridge" } };
   };
+
+  /* ================= robot (integrazione Dreame «dreame_vacuum») =================
+     robot_entity: vacuum.xxx; le altre entità si ricavano dal suo nome (select.xxx_cleangenius, …) o da robot_entities. */
+  const ROBOT_KEYS = {
+    genius: "select:cleangenius", gmode: "select:cleangenius_mode", cmode: "select:cleaning_mode",
+    empty: "button:start_auto_empty", dry: "button:manual_drying", history: "sensor:cleaning_history", lowwater: "sensor:low_water_warning",
+  };
+  const hasRobot = (c) => !!c.robot_entity;
+  const robotIds = (c) => {
+    const oid = String(c.robot_entity || "").split(".")[1] || "", over = c.robot_entities || {};
+    const out = { vac: c.robot_entity };
+    Object.entries(ROBOT_KEYS).forEach(([k, v]) => { const [d, s] = v.split(":"); out[k] = over[k] || (oid ? `${d}.${oid}_${s}` : ""); });
+    return out;
+  };
+  const ROBOT_STR = {
+    it: {
+      robot: "Robot", docked: "In base", cleaning: "Pulisce", paused: "In pausa", returning: "Torna", washing: "Lava panni", drying: "Asciuga",
+      error: "Errore", water: "Acqua", idle: "Fermo", offline: "Offline", emptying: "Svuota",
+      battery: "Batteria", last: "Ultima", parts: "Ricambi", where: "Dove", mode: "Modalità", whole: "Tutta la casa",
+      genius: "CleanGenius", custom: "Personalizzata", deep: "Pulizia profonda", start: "Avvia", pause: "Pausa", resume: "Riprendi", home: "Torna alla base", stop: "Ferma", empty: "Svuota", dry: "Asciuga",
+      cmodes: { sweeping: "Aspirazione", mopping: "Lavaggio", sweeping_and_mopping: "Aspirazione e lavaggio", mopping_after_sweeping: "Lavaggio dopo aspirazione" },
+      gmodes: { vacuum_and_mop: "Aspirazione e lavaggio", mop_after_vacuum: "Lavaggio dopo aspirazione" },
+      lineClean: (r, a, t) => `Sta pulendo${r ? ` ${r}` : ""} · ${a} m² in ${t} min`, linePause: (r) => `In pausa${r ? ` · ${r}` : ""}`, lineBack: "Torna alla base",
+      lineWash: "La base lava i panni", lineDry: (m) => `Asciuga i panni${m ? ` · mancano ${m}` : ""}`, lineEmpty: "La base svuota il robot",
+      lineErr: (e) => `Il robot segnala: ${e}`, lineWater: "Riempi il serbatoio dell'acqua pulita nella base", lineOff: "Il robot non risponde",
+      dockDetail: (b, l) => `Batteria ${b}%${l ? ` · ultima pulizia ${l}` : ""}`, partsOk: "ok", partsLow: (n, p) => `${n} ${p}%`,
+      partNames: { main_brush_left: "spazzola", side_brush_left: "spazz. laterale", filter_left: "filtro", sensor_dirty_left: "sensori", wheel_dirty_left: "ruote" },
+      homeClean: (r) => `Robot${r ? ` in ${r}` : " pulisce"}`, homePause: "Robot in pausa", homeBack: "Robot torna alla base", homeWash: "Robot lava i panni", homeErr: "Robot in errore", homeWater: "Robot senza acqua",
+      noGeniusMode: "Le modalità di CleanGenius compaiono quando è acceso.", detailsHint: "Mappa e tutte le impostazioni in «Dettagli ›».",
+    },
+    en: {
+      robot: "Robot", docked: "Docked", cleaning: "Cleaning", paused: "Paused", returning: "Returning", washing: "Washing", drying: "Drying",
+      error: "Error", water: "Water", idle: "Idle", offline: "Offline", emptying: "Emptying",
+      battery: "Battery", last: "Last", parts: "Parts", where: "Where", mode: "Mode", whole: "Whole home",
+      genius: "CleanGenius", custom: "Custom", deep: "Deep cleaning", start: "Start", pause: "Pause", resume: "Resume", home: "Back to dock", stop: "Stop", empty: "Empty", dry: "Dry",
+      cmodes: { sweeping: "Vacuum", mopping: "Mop", sweeping_and_mopping: "Vacuum and mop", mopping_after_sweeping: "Mop after vacuum" },
+      gmodes: { vacuum_and_mop: "Vacuum and mop", mop_after_vacuum: "Mop after vacuum" },
+      lineClean: (r, a, t) => `Cleaning${r ? ` ${r}` : ""} · ${a} m² in ${t} min`, linePause: (r) => `Paused${r ? ` · ${r}` : ""}`, lineBack: "Going back to the dock",
+      lineWash: "The dock is washing the mops", lineDry: (m) => `Drying the mops${m ? ` · ${m} left` : ""}`, lineEmpty: "The dock is emptying the robot",
+      lineErr: (e) => `The robot reports: ${e}`, lineWater: "Refill the clean water tank in the dock", lineOff: "The robot does not answer",
+      dockDetail: (b, l) => `Battery ${b}%${l ? ` · last clean ${l}` : ""}`, partsOk: "ok", partsLow: (n, p) => `${n} ${p}%`,
+      partNames: { main_brush_left: "brush", side_brush_left: "side brush", filter_left: "filter", sensor_dirty_left: "sensors", wheel_dirty_left: "wheels" },
+      homeClean: (r) => `Robot${r ? ` in ${r}` : " cleaning"}`, homePause: "Robot paused", homeBack: "Robot going back", homeWash: "Robot washing mops", homeErr: "Robot error", homeWater: "Robot out of water",
+      noGeniusMode: "CleanGenius modes appear when it is on.", detailsHint: "Map and all settings in «Details ›».",
+    },
+  };
+  const rstr = (h) => ROBOT_STR[(h?.locale?.language || h?.language || "en").slice(0, 2)] || ROBOT_STR.en;
+  const SVG_ROBOT = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M8 6.5h8"/></svg>';
+  /* stanze: dalla mappa del robot, con i nomi di robot_room_names («1=Sala da pranzo, 2=Sala, …») */
+  const robotRooms = (h, c) => {
+    const a = h.states[c.robot_entity]?.attributes || {};
+    const map = a.rooms && (a.rooms[a.selected_map] || Object.values(a.rooms)[0]) || [];
+    const names = Object.fromEntries(String(c.robot_room_names || "").split(",").map((p) => { const i = p.indexOf("="); return i < 0 ? [] : [p.slice(0, i).trim(), p.slice(i + 1).trim()]; }).filter((p) => p.length === 2));
+    return map.map((r) => ({ id: Number(r.id), name: names[r.id] || r.name }));
+  };
+  /* zone: robot_zones come elenco [{name, rooms: [1, 2]}] oppure testo «Zona giorno=1 2 9; Zona notte=6 8» */
+  const robotZones = (c) => {
+    const z = c.robot_zones;
+    if (Array.isArray(z)) return z.map((x) => ({ name: x.name, rooms: (x.rooms || []).map(Number) })).filter((x) => x.name && x.rooms.length);
+    return String(z || "").split(";").map((p) => { const i = p.indexOf("="); return i < 0 ? null : { name: p.slice(0, i).trim(), rooms: p.slice(i + 1).split(/[\s,]+/).filter(Boolean).map(Number) }; }).filter((x) => x && x.name && x.rooms.length);
+  };
+
+  const robotModel = (h, c, now, pend = {}) => {
+    const T = rstr(h), ids = robotIds(c), v = h.states[ids.vac];
+    if (!v) return null;
+    const a = v.attributes || {}, st = v.state;
+    const rooms = robotRooms(h, c);
+    const roomName = (id) => rooms.find((r) => r.id === Number(id))?.name || "";
+    const offline = BAD.includes(st);
+    const hasErr = st === "error" || a.has_error === true;
+    const lowWater = a.low_water === true || (!BAD.includes(h.states[ids.lowwater]?.state) && h.states[ids.lowwater]?.state !== "no_warning");
+    let k;
+    if (offline) k = "offline";
+    else if (hasErr) k = "error";
+    else if (lowWater) k = "water";
+    else if (a.washing || a.returning_to_wash) k = "washing";
+    else if (st === "paused" || a.paused) k = "paused";
+    else if (st === "returning" || a.returning) k = "returning";
+    else if (st === "cleaning" || a.running) k = "cleaning";
+    else if (a.drying) k = "drying";
+    else if (a.returning_to_empty || h.states[ids.vac]?.attributes.auto_empty_status === "Emptying") k = "emptying";
+    else k = st === "docked" || a.docked ? "docked" : "idle";
+    const running = ["cleaning", "paused", "returning", "washing"].includes(k);
+    const alert = ["error", "water", "offline"].includes(k);
+    const prog = Number(a.cleaning_progress) || 0;
+    const room = running ? roomName(a.current_segment) : "";
+    const area = a.cleaned_area ?? 0, mins = a.cleaning_time ?? 0, bat = a.battery ?? a.battery_level;
+    const dryLeft = Number(a.drying_left) || 0;
+    const hist = h.states[ids.history]?.state;
+    const lastD = BAD.includes(hist) ? null : new Date(hist);
+    const lang = h.locale?.language || h.language || "it";
+    const lastTxt = lastD && !isNaN(lastD) ? `${lastD.toLocaleDateString(lang, { weekday: "short" })} ${lastD.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })}` : "";
+    /* ricambi: il più consumato */
+    const parts = Object.keys(T.partNames).map((p) => [p, Number(a[p])]).filter(([, x]) => !isNaN(x)).sort((x, y) => x[1] - y[1]);
+    const worst = parts[0];
+    const color = alert ? "#e53935" : k === "paused" ? "var(--gh-heat)" : k === "drying" ? "var(--gh-ok)" : running ? "var(--gh-blue)" : k === "emptying" ? "var(--gh-blue)" : "var(--gh-mut)";
+    const errTxt = a.error && a.error !== "No error" ? a.error : T.error;
+    const min = (n) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, "0")}`);
+    const detail = {
+      offline: T.lineOff, error: T.lineErr(errTxt), water: T.lineWater,
+      cleaning: [room, `${prog}%`, `${area} m²`].filter(Boolean).join(" · "), paused: T.linePause(room) + ` · ${prog}%`, returning: `${T.lineBack} · ${prog}%`,
+      washing: T.lineWash, drying: T.lineDry(dryLeft ? min(dryLeft) : ""), emptying: T.lineEmpty,
+      docked: T.dockDetail(bat ?? "–", lastTxt), idle: T.dockDetail(bat ?? "–", lastTxt),
+    }[k];
+    const line = {
+      cleaning: T.lineClean(room, area, mins) + (bat != null ? ` · ${T.battery.toLowerCase()} ${bat}%` : ""), paused: T.linePause(room), returning: T.lineBack,
+      washing: T.lineWash, drying: T.lineDry(dryLeft ? min(dryLeft) : ""), emptying: T.lineEmpty, error: T.lineErr(errTxt), water: T.lineWater, offline: T.lineOff,
+    }[k] || "";
+    const short = { cleaning: T.homeClean(room), paused: T.homePause, returning: T.homeBack, washing: T.homeWash, error: T.homeErr, water: T.homeWater }[k] || "";
+    /* modalità: CleanGenius (select cleangenius ≠ off) oppure Personalizzata (cleaning_mode) */
+    const gs = h.states[ids.genius]?.state, gm = h.states[ids.gmode], cm = h.states[ids.cmode];
+    let genius = !BAD.includes(gs) && gs !== "off", deep = gs === "deep_cleaning";
+    if (pend.rgenius) genius = pend.rgenius.v;
+    if (pend.rdeep) deep = pend.rdeep.v;
+    const p = running && k !== "washing" ? Math.min(1, prog / 100) : k === "drying" && a.drying_progress ? Math.min(1, Number(a.drying_progress) / 100) : 0;
+    return { ids, T, k, running, alert, prog, room, rooms, zones: robotZones(c), bat, lastTxt, worst, detail, line, short, color, genius, deep,
+      gmode: pend.rgmode?.v ?? gm?.state, gmodeOpts: BAD.includes(gm?.state) ? [] : gm?.attributes.options || [],
+      cmode: pend.rcmode?.v ?? cm?.state, cmodeOpts: cm?.attributes.options || Object.keys(T.cmodes), offline,
+      wake: running ? 30000 : 0,
+      ring: { color, noring: !(running && k !== "washing") && k !== "drying", p, on: k !== "docked" && k !== "idle", alert, svg: SVG_ROBOT, k: "robot" } };
+  };
   const RING_CSS = `
 .ring{position:relative;width:var(--s,34px);height:var(--s,34px);flex:none;display:grid;place-items:center}
 .ring svg.r{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
@@ -653,6 +774,7 @@
       ["subtitle_entity", "subtitle_accent_entity"].forEach((k) => c[k] && ids.push(c[k]));
       if (hasOven(c)) { const o = ovenIds(c, false), l = ovenIds(c, true); ids.push(...Object.values(o), ...Object.values(l)); }
       if (hasFridge(c)) ids.push(...Object.values(fridgeIds(c)));
+      if (hasRobot(c)) ids.push(...Object.values(robotIds(c)));
       for (let i = 1; i <= 6; i++) if (c[`pill_${i}_passthrough_entity`]) ids.push(c[`pill_${i}_passthrough_entity`]);
       const lg = c.lights_entity && this._hass.states[c.lights_entity];
       if (lg && Array.isArray(lg.attributes.entity_id)) ids.push(...lg.attributes.entity_id);
@@ -774,19 +896,21 @@
       }
       /* elettrodomestici: sempre visibile, sotto Clima; l'icona del forno solo se va o c'è un problema */
       clearTimeout(this._applTimer);
-      if (hasOven(c) || hasFridge(c)) {
+      if (hasOven(c) || hasFridge(c) || hasRobot(c)) {
         const T = astr(h), now = Date.now();
         const m = hasOven(c) ? ovenModel(h, c, now) : null;
         const f = hasFridge(c) ? fridgeModel(h, c, now) : null;
-        /* prima il frigo, poi il forno; il frigo compare solo con un problema o una modalità speciale */
-        const minis = (f && (f.alert || f.special) ? ringHtml(f.ring, 34) : "") + (m && m.mini ? ringHtml(m.ring, 34) : "");
-        const busy = [f?.short, m?.short].filter(Boolean);
-        const alert = !!(m?.alert || f?.alert);
+        const r = hasRobot(c) ? robotModel(h, c, now) : null;
+        /* frigo, robot, forno; frigo e robot compaiono solo quando lavorano o hanno un problema */
+        const rMini = r && (r.running || r.alert);
+        const minis = (f && (f.alert || f.special) ? ringHtml(f.ring, 34) : "") + (rMini ? ringHtml(r.ring, 34) : "") + (m && m.mini ? ringHtml(m.ring, 34) : "");
+        const busy = [f?.short, r?.short, m?.short].filter(Boolean);
+        const alert = !!(m?.alert || f?.alert || r?.alert);
         const text = busy.length ? busy.join(" · ") : [T.allIdle, f?.idleText].filter(Boolean).join(" · ");
         /* icona a sinistra come gli altri riquadri: grigia se tutto è fermo, del colore di chi lavora, rossa se c'è un problema */
-        const icol = alert ? "#e53935" : m?.anyOn ? "var(--gh-heat)" : m?.up.k === "done" ? "var(--gh-ok)" : f?.special ? f.color : "";
-        top.push(`<div class="tile wide surf appl${icol ? " on-ico" : ""}" style="--c:${icol || "var(--gh-mut)"}" ${act("appliances", c.appliances_tap_action || { action: "none" }, null, m?.ids.job || f?.ids.set1)}><div class="ico">${SVG.appliances}</div><div class="t"><div class="n">${esc(c.appliances_name || T.appliances)}</div><div class="v${alert ? " alert" : ""}">${esc(text)}</div></div><div class="minis">${minis}</div></div>`);
-        const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity);
+        const icol = alert ? "#e53935" : m?.anyOn ? "var(--gh-heat)" : r?.running ? "var(--gh-blue)" : m?.up.k === "done" ? "var(--gh-ok)" : f?.special ? f.color : "";
+        top.push(`<div class="tile wide surf appl${icol ? " on-ico" : ""}" style="--c:${icol || "var(--gh-mut)"}" ${act("appliances", c.appliances_tap_action || { action: "none" }, null, m?.ids.job || f?.ids.set1 || r?.ids.vac)}><div class="ico">${SVG.appliances}</div><div class="t"><div class="n">${esc(c.appliances_name || T.appliances)}</div><div class="v${alert ? " alert" : ""}">${esc(text)}</div></div><div class="minis">${minis}</div></div>`);
+        const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity, r?.wake || Infinity);
         if (wake !== Infinity) this._applTimer = setTimeout(() => { this._sig = ""; this._render(); }, wake);
       }
       if (c.covers_open_entity) {
@@ -909,7 +1033,7 @@
       // inset 0 conta come impostato (riquadri compatti, margine dato dal tema)
       const hasInset = c.inset != null && c.inset !== "";
       /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file */
-      this.shadowRoot.innerHTML = `<style>${CSS}${hasOven(c) || hasFridge(c) ? RING_CSS.replace(/\.ring/g, ".minis .ring") : ""}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${hasInset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${hasInset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
+      this.shadowRoot.innerHTML = `<style>${CSS}${hasOven(c) || hasFridge(c) || hasRobot(c) ? RING_CSS.replace(/\.ring/g, ".minis .ring") : ""}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${hasInset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${hasInset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
       this._wire();
       this._attachWeather();
       if (this._locked && this._fitPx) this._setFit(this._fitPx);
@@ -1367,6 +1491,7 @@
             { name: "fridge_prefix", selector: { text: {} } },
             { name: "fridge_door_names", selector: { text: {} } },
             { name: "fridge_door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
+            { name: "robot_entity", selector: { entity: { domain: "vacuum" } } },
             { name: "door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
             { name: "appliances_tap_action", selector: { ui_action: {} } },
           ] },
@@ -1760,8 +1885,8 @@
   const ACSS = `
 :host{display:block;font-family:var(--ha-font-family-body,-apple-system,system-ui,sans-serif);
   --gh-fg:#f5f5f7;--gh-mut:rgba(245,245,247,.62);--a-chip:rgba(127,127,140,.18);--a-panel:rgba(255,255,255,.08);--a-line:rgba(255,255,255,.16);
-  --gh-heat:#f3a76a;--gh-ok:#8fd18a;--gh-cool:#7fc4ff;--gh-ice:#a3b2ff;--a-red:#ff7a75;--a-track:rgba(245,245,247,.16)}
-.list[data-scheme="light"]{--gh-fg:#16181d;--gh-mut:rgba(22,24,29,.58);--a-panel:rgba(255,255,255,.45);--a-line:rgba(255,255,255,.75);--gh-heat:#d9772f;--gh-ok:#3f9b3a;--gh-cool:#2f8fd9;--gh-ice:#5a6fd6;--a-red:#e53935;--a-track:rgba(22,24,29,.13)}
+  --gh-heat:#f3a76a;--gh-ok:#8fd18a;--gh-cool:#7fc4ff;--gh-ice:#a3b2ff;--gh-blue:#7fb2ff;--a-red:#ff7a75;--a-track:rgba(245,245,247,.16)}
+.list[data-scheme="light"]{--gh-fg:#16181d;--gh-mut:rgba(22,24,29,.58);--a-panel:rgba(255,255,255,.45);--a-line:rgba(255,255,255,.75);--gh-heat:#d9772f;--gh-ok:#3f9b3a;--gh-cool:#2f8fd9;--gh-ice:#5a6fd6;--gh-blue:#2f72d9;--a-red:#e53935;--a-track:rgba(22,24,29,.13)}
 .list{display:flex;flex-direction:column;gap:10px;color:var(--gh-fg)}
 .ban{background:var(--a-panel);border:1px solid var(--a-line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%)}
 .ban.alert{border-color:var(--a-red);box-shadow:0 0 0 1px var(--a-red)}
@@ -1818,6 +1943,24 @@
 .lockrow button svg{width:15px;height:15px}
 .lockrow.open{color:var(--gh-heat)}
 .lockrow.open button{background:color-mix(in srgb,var(--gh-heat) 18%,transparent);color:var(--gh-heat)}
+/* robot */
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.facts div{background:var(--a-chip);border-radius:12px;padding:7px 9px;min-width:0}
+.facts small{display:block;font-size:11px;color:var(--gh-mut)}
+.facts span{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.facts span.low{color:var(--a-red)}
+.modes button.bl[aria-pressed="true"]{background:color-mix(in srgb,var(--gh-blue,#2f72d9) 22%,transparent);color:var(--gh-blue,#2f72d9)}
+.modes button.zone-chip{background:none;box-shadow:inset 0 0 0 1.5px var(--a-chip)}
+.modes button.zone-chip[aria-pressed="true"]{background:none;box-shadow:inset 0 0 0 1.5px var(--gh-blue,#2f72d9);color:var(--gh-blue,#2f72d9)}
+.seg2{display:flex;flex:1;background:var(--a-chip);border-radius:12px;padding:3px;gap:3px}
+.seg2 button{flex:1;height:30px;border:0;border-radius:9px;background:none;color:var(--gh-mut);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer}
+.seg2 button[aria-pressed="true"]{background:var(--a-panel);color:var(--gh-fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tgl-row{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}
+.tgl{width:46px;height:28px;border-radius:14px;border:0;padding:0;background:var(--a-chip);position:relative;cursor:pointer;flex:none;transition:background .2s}
+.tgl i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.tgl[aria-checked="true"]{background:var(--gh-blue,#2f72d9)}
+.tgl[aria-checked="true"] i{transform:translateX(18px)}
+.acts button.go.rb{color:var(--gh-blue,#2f72d9);background:color-mix(in srgb,var(--gh-blue,#2f72d9) 16%,transparent)}
 .step{display:flex;align-items:center;flex:1;justify-content:flex-end}
 .step button{width:40px;height:34px;border:0;background:var(--a-chip);color:var(--gh-fg);font-size:18px;font-weight:600;font-family:inherit;cursor:pointer}
 .step button:first-child{border-radius:12px 0 0 12px}
@@ -1840,7 +1983,9 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
 `;
   class GlassAppliancesCard extends HTMLElement {
     setConfig(config) {
-      if (!config || !(hasOven(config) || hasFridge(config))) throw new Error("oven_prefix or fridge_prefix is required");
+      if (!config || !(hasOven(config) || hasFridge(config) || hasRobot(config))) throw new Error("oven_prefix, fridge_prefix or robot_entity is required");
+      if (this._ropen == null) { try { this._ropen = localStorage.getItem("glass-appliances:open:robot") === "1"; } catch (_e) { this._ropen = false; } }
+      this._rsel = this._rsel || [];
       if (this._fopen == null) { try { this._fopen = localStorage.getItem("glass-appliances:open:fridge") === "1"; } catch (_e) { this._fopen = false; } }
       this._scrolls = this._scrolls || {};
       this._config = { door_alert_minutes: 1, oven_max_temp: 250, ...config };
@@ -1883,8 +2028,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (domain !== "homeassistant") this._touchUnlock();
       /* LocalThings aggiorna lo stato in ritardo: dopo il comando si chiede di rileggere subito l'apparecchio */
       const c = this._config, o = ovenIds(c, false), l = ovenIds(c, true);
-      const fr = hasFridge(c) ? fridgeIds(c) : {};
-      const again = [...new Set([].concat(data.entity_id || [], o.job, o.machine, o.light, l.job, l.machine, fr.auto, fr.cool, fr.freeze, fr.holiday, fr.set1, fr.set2, fr.myzone))].filter((e) => e && this._hass.states[e]);
+      const fr = hasFridge(c) ? fridgeIds(c) : {}, rb = hasRobot(c) ? robotIds(c) : {};
+      const again = [...new Set([].concat(data.entity_id || [], o.job, o.machine, o.light, l.job, l.machine, fr.auto, fr.cool, fr.freeze, fr.holiday, fr.set1, fr.set2, fr.myzone, rb.vac, rb.genius, rb.gmode, rb.cmode))].filter((e) => e && this._hass.states[e]);
       const refresh = () => this._hass && Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: again })).catch(() => {});
       [1500, 5000, 12000].forEach((ms) => setTimeout(refresh, ms));
       return Promise.resolve(this._hass.callService(domain, service, data)).catch((e) => {
@@ -1914,7 +2059,15 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const h = this._hass, c = this._config;
       if (!h || !c || !this.shadowRoot) return;
       const now = Date.now();
-      const ids = hasOven(c) ? ovenIds(c, false) : {}, lids = hasOven(c) ? ovenIds(c, true) : {}, fids = hasFridge(c) ? fridgeIds(c) : {};
+      const ids = hasOven(c) ? ovenIds(c, false) : {}, lids = hasOven(c) ? ovenIds(c, true) : {}, fids = hasFridge(c) ? fridgeIds(c) : {}, rids = hasRobot(c) ? robotIds(c) : {};
+      /* modalità del robot scelte dalla card: valgono finché il robot non le conferma */
+      if (hasRobot(c)) {
+        const real = robotModel(h, c, now, {});
+        if (real && this._pend.rgenius?.v === real.genius) delete this._pend.rgenius;
+        if (real && this._pend.rdeep?.v === real.deep) delete this._pend.rdeep;
+        if (real && this._pend.rcmode?.v === real.cmode) delete this._pend.rcmode;
+        if (real && this._pend.rgmode?.v === real.gmode) delete this._pend.rgmode;
+      }
       /* un valore in attesa che l'apparecchio ha già preso non serve più (le modalità del frigo hanno la loro regola) */
       Object.entries(this._pend).forEach(([k, p]) => { if (!p.t && !p.mode && (num(h, p.id) === p.v || h.states[p.id]?.state === p.v)) delete this._pend[k]; });
       if (hasFridge(c) && (this._pend.fmode || this._pend.fzmode)) {
@@ -1922,14 +2075,17 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         if (real && this._pend.fmode?.v === real.mode) delete this._pend.fmode;
         if (real && this._pend.fzmode?.v === real.fz) delete this._pend.fzmode;
       }
-      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + ["oven", "fridge"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|");
+      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._rsel.join() + ["oven", "fridge", "robot"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
       if (sig === this._sig) return;
       this._sig = sig;
       const m = hasOven(c) ? ovenModel(h, c, now) : null;
       const f = hasFridge(c) ? fridgeModel(h, c, now, this._pend) : null;
+      /* la modalità del robot è una scelta della card: parte con Avvia (il robot non la tiene se gliela si manda prima) */
+      const rm = this._rmode;
+      const r = hasRobot(c) ? robotModel(h, c, now, rm ? { rgenius: { v: rm.genius }, rdeep: { v: rm.deep }, rgmode: rm.gmode ? { v: rm.gmode } : undefined, rcmode: rm.cmode ? { v: rm.cmode } : undefined } : {}) : null;
       const scheme = h.themes?.darkMode ? "dark" : "light";
-      /* prima il frigo, poi il forno */
-      const body = (f ? this._fridge(f) : "") + (hasOven(c) ? (m ? this._oven(m) : `<div class="ban"><div class="v">${esc(astr(h).unav)}</div></div>`) : "");
+      /* frigo, robot, forno */
+      const body = (f ? this._fridge(f) : "") + (r ? this._robot(r) : "") + (hasOven(c) ? (m ? this._oven(m) : `<div class="ban"><div class="v">${esc(astr(h).unav)}</div></div>`) : "");
       /* min_height (es. 50vh): nel pop-up dal basso, con una riga sola il foglio sarebbe bassissimo */
       const mh = c.min_height ? String(c.min_height).replace(/[^0-9a-z.%]/gi, "") : "";
       /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file (come nella Home) */
@@ -1948,9 +2104,113 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       }));
       this._wireOven(m);
       this._wireFridge(f);
+      this._wireRobot(r);
       clearTimeout(this._wakeT);
-      const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity);
+      const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity, r?.wake || Infinity);
       if (wake !== Infinity) this._wakeT = setTimeout(() => { this._sig = ""; this._render(); }, wake);
+    }
+
+    /* ---------- robot ---------- */
+    _robot(r) {
+      const c = this._config, T = r.T;
+      const open = !!this._ropen;
+      const name = esc(c.robot_name || T.robot);
+      const chip = T[r.k] || r.k;
+      const head = `<div class="bh tog" data-rtoggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(r.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${r.alert && !open ? " alert" : ""}">${esc(r.detail)}</div></div><span class="st${r.alert ? " alert" : ""}" style="--c:${r.color}">${esc(chip)}</span><span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></div>`;
+      if (!open) return `<div class="ban mini${r.alert ? " alert" : ""}" style="--c:${r.color}">${head}</div>`;
+      const locked = this._isLocked("robot");
+      const dis = r.offline || locked ? " disabled" : "";
+      const sel = this._rsel;
+      const btn = (attr, v, label, on, cls = "") => `<button ${attr}="${esc(v)}" class="${cls}" aria-pressed="${on}"${dis}>${esc(label)}</button>`;
+      const where = r.running ? "" : `<div class="row2"><label>${esc(T.where)}</label><div class="modes" data-row="rw">${btn("data-rall", "1", T.whole, sel.length === 0, "bl")}${r.zones.map((z, i) => btn("data-rzone", i, z.name, z.rooms.every((id) => sel.includes(id)), "zone-chip")).join("")}${r.rooms.map((x) => btn("data-rroom", x.id, x.name, sel.includes(x.id), "bl")).join("")}</div></div>`;
+      /* con CleanGenius spento il robot non elenca le sue modalità: si usano quelle note */
+      const gOpts = r.gmodeOpts.length ? r.gmodeOpts : Object.keys(T.gmodes);
+      const gCur = r.gmode && gOpts.includes(r.gmode) ? r.gmode : gOpts[0];
+      const sub = r.genius
+        ? `<div class="row2"><label></label><div class="modes" data-row="rg">${gOpts.map((o) => btn("data-rgmode", o, T.gmodes[o] || o, o === gCur, "bl")).join("")}</div></div>
+          <div class="row2"><label></label><div class="tgl-row"><span>${esc(T.deep)}</span><button data-rdeep class="tgl" role="switch" aria-checked="${r.deep}" aria-label="${esc(T.deep)}"${dis}><i></i></button></div></div>`
+        : `<div class="row2"><label></label><div class="modes" data-row="rc">${r.cmodeOpts.map((o) => btn("data-rcmode", o, T.cmodes[o] || o, o === r.cmode, "bl")).join("")}</div></div>`;
+      const acts = r.running
+        ? `${r.k === "paused" ? `<button class="go rb" data-ract="resume"${dis}>${esc(T.resume)}</button>` : `<button data-ract="pause"${dis}>${esc(T.pause)}</button>`}<button data-ract="home"${dis}>${esc(T.home)}</button><button data-ract="stop"${dis}>${esc(T.stop)}</button>`
+        : `<button class="go rb" data-ract="start"${dis}>${esc(T.start)}</button>${this._hass.states[r.ids.empty] ? `<button data-ract="empty"${dis}>${esc(T.empty)}</button>` : ""}${this._hass.states[r.ids.dry] ? `<button data-ract="dry"${dis}>${esc(T.dry)}</button>` : ""}`;
+      const parts = r.worst ? (r.worst[1] < 10 ? T.partsLow(T.partNames[r.worst[0]], r.worst[1]) : `${T.partsOk} (${r.worst[1]}%+)`) : "–";
+      return `<div class="ban${r.alert ? " alert" : ""}" style="--c:${r.color}">
+        ${head}
+        ${this._lockRow("robot", r.offline)}
+        ${r.line ? `<div class="v${r.alert ? " alert" : ""}">${esc(r.line)}</div>` : ""}
+        ${r.running && r.k !== "washing" ? `<div class="bar"><i style="width:${Math.round(r.prog)}%"></i></div>` : ""}
+        <div class="facts"><div><small>${esc(T.battery)}</small><span>${r.bat != null ? `${r.bat}%` : "–"}</span></div><div><small>${esc(T.last)}</small><span>${esc(r.lastTxt || "–")}</span></div><div><small>${esc(T.parts)}</small><span class="${r.worst && r.worst[1] < 10 ? "low" : ""}">${esc(parts)}</span></div></div>
+        ${where}
+        <div class="row2"><label>${esc(T.mode)}</label><div class="seg2"><button data-rgen="1" aria-pressed="${r.genius}"${dis}>${esc(T.genius)}</button><button data-rgen="0" aria-pressed="${!r.genius}"${dis}>${esc(T.custom)}</button></div></div>
+        ${sub}
+        ${this._rerr ? `<div class="v alert">${esc(this._rerr)}</div>` : ""}
+        <div class="acts">${acts}</div>
+        <div class="v note">${esc(T.detailsHint)}</div>
+      </div>`;
+    }
+
+    _wireRobot(r) {
+      if (!r) return;
+      const root = this.shadowRoot, h = this._hass, ids = r.ids;
+      const rerender = () => { this._sig = ""; this._render(); };
+      root.querySelectorAll("[data-rtoggle]").forEach((el) => {
+        const go = () => {
+          this._ropen = !this._ropen;
+          try { localStorage.setItem("glass-appliances:open:robot", this._ropen ? "1" : ""); } catch (_e) { /* niente memoria */ }
+          rerender();
+        };
+        el.addEventListener("click", go);
+        el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+      });
+      /* la scelta delle stanze resta nella card (nessun comando finché non si preme Avvia) */
+      const touch = () => this._touchUnlock();
+      root.querySelectorAll("[data-rall]").forEach((b) => b.addEventListener("click", () => { this._rsel = []; touch(); rerender(); }));
+      root.querySelectorAll("[data-rzone]").forEach((b) => b.addEventListener("click", () => {
+        const z = r.zones[Number(b.dataset.rzone)];
+        const on = z.rooms.every((id) => this._rsel.includes(id));
+        this._rsel = on ? this._rsel.filter((id) => !z.rooms.includes(id)) : [...new Set([...this._rsel, ...z.rooms])];
+        touch(); rerender();
+      }));
+      root.querySelectorAll("[data-rroom]").forEach((b) => b.addEventListener("click", () => {
+        const id = Number(b.dataset.rroom);
+        this._rsel = this._rsel.includes(id) ? this._rsel.filter((x) => x !== id) : [...this._rsel, id];
+        touch(); rerender();
+      }));
+      const pend = (key, v) => {
+        this._pend[key] = { v, mode: true };
+        setTimeout(() => { if (this._pend[key]?.v === v) { delete this._pend[key]; rerender(); } }, 30000);
+      };
+      void pend;
+      /* la scelta della modalità resta nella card finché non si preme Avvia */
+      const local = () => (this._rmode = this._rmode || { genius: r.genius, deep: r.deep, gmode: r.gmode && !BAD.includes(r.gmode) ? r.gmode : null, cmode: r.cmode && !BAD.includes(r.cmode) ? r.cmode : null });
+      root.querySelectorAll("[data-rgen]").forEach((b) => b.addEventListener("click", () => { local().genius = b.dataset.rgen === "1"; touch(); rerender(); }));
+      root.querySelectorAll("[data-rdeep]").forEach((b) => b.addEventListener("click", () => { const m = local(); m.deep = !m.deep; touch(); rerender(); }));
+      root.querySelectorAll("[data-rgmode]").forEach((b) => b.addEventListener("click", () => { local().gmode = b.dataset.rgmode; touch(); rerender(); }));
+      root.querySelectorAll("[data-rcmode]").forEach((b) => b.addEventListener("click", () => { local().cmode = b.dataset.rcmode; touch(); rerender(); }));
+      /* un comando alla volta, aspettando la risposta di HA */
+      const send = (domain, service, data) => (h.states[data.entity_id] || domain === "dreame_vacuum" || domain === "vacuum") ? Promise.resolve(this._hass.callService(domain, service, data)) : Promise.resolve();
+      root.querySelectorAll("[data-ract]").forEach((b) => b.addEventListener("click", () => {
+        const a = b.dataset.ract, vac = { entity_id: ids.vac };
+        if (a === "start") {
+          /* prima la modalità scelta, subito dopo l'avvio: il robot la usa per questa pulizia */
+          const m = this._rmode || { genius: r.genius, deep: r.deep, gmode: r.gmode, cmode: r.cmode };
+          const steps = m.genius
+            ? [["select", "select_option", { entity_id: ids.genius, option: m.deep ? "deep_cleaning" : "routine_cleaning" }], m.gmode && !BAD.includes(m.gmode) ? ["select", "select_option", { entity_id: ids.gmode, option: m.gmode }] : null]
+            : [["select", "select_option", { entity_id: ids.genius, option: "off" }], m.cmode && !BAD.includes(m.cmode) ? ["select", "select_option", { entity_id: ids.cmode, option: m.cmode }] : null];
+          steps.push(this._rsel.length ? ["dreame_vacuum", "vacuum_clean_segment", { entity_id: ids.vac, segments: [...this._rsel] }] : ["vacuum", "start", vac]);
+          this._touchUnlock();
+          steps.filter(Boolean).reduce((p, s) => p.then(() => send(...s)), Promise.resolve())
+            .then(() => { this._rerr = ""; [1500, 5000].forEach((ms) => setTimeout(() => this._hass && Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: [ids.vac] })).catch(() => {}), ms)); })
+            .catch((e) => { this._rerr = `${astr(h).err}: ${e?.message || e}`; rerender(); });
+        }
+        if (a === "resume") this._call("vacuum", "start", vac);
+        if (a === "pause") this._call("vacuum", "pause", vac);
+        if (a === "home") this._call("vacuum", "return_to_base", vac);
+        if (a === "stop") this._call("vacuum", "stop", vac);
+        if (a === "empty") this._call("button", "press", { entity_id: ids.empty });
+        if (a === "dry") this._call("button", "press", { entity_id: ids.dry });
+        this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: "light" }));
+      }));
     }
 
     /* ---------- frigo ---------- */
@@ -2211,6 +2471,10 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           { name: "fridge_name", selector: { text: {} } },
           { name: "fridge_door_names", selector: { text: {} } },
           { name: "fridge_door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
+          { name: "robot_entity", selector: { entity: { domain: "vacuum" } } },
+          { name: "robot_name", selector: { text: {} } },
+          { name: "robot_room_names", selector: { text: {} } },
+          { name: "robot_zones", selector: { text: {} } },
           { name: "door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
           { name: "oven_max_temp", selector: { number: { min: 100, max: 300, step: 5, unit_of_measurement: "°C", mode: "box" } } },
           { name: "min_height", selector: { text: {} } },
@@ -2224,7 +2488,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       return { oven_prefix: s ? s.slice(7, -"_stato_macchina".length) : "" };
     }
   }
-  Object.assign(LABELS, { fridge_prefix: "Frigo: prefisso delle entità (es. frigo) / Fridge entity prefix", fridge_name: "Nome del frigo / Fridge name", fridge_door_names: "Nomi delle porte: porta zona 1, porta 2 zona 1, freezer (es. Sinistra, Destra, Freezer) / Door names", fridge_door_alert_minutes: "Porta del frigo aperta: avviso dopo / Fridge door alert after", oven_name: "Nome del forno / Oven name", oven_max_temp: "Temperatura massima / Max temperature", min_height: "Altezza minima (es. 50vh, per il pop-up) / Min height" });
+  Object.assign(LABELS, { robot_entity: "Robot aspirapolvere (Dreame) / Robot vacuum", robot_name: "Nome del robot / Robot name", robot_room_names: "Nomi delle stanze: 1=Sala, 2=Cucina, … / Room names", robot_zones: "Zone: Zona giorno=1 2 9; Zona notte=6 8 / Zones", fridge_prefix: "Frigo: prefisso delle entità (es. frigo) / Fridge entity prefix", fridge_name: "Nome del frigo / Fridge name", fridge_door_names: "Nomi delle porte: porta zona 1, porta 2 zona 1, freezer (es. Sinistra, Destra, Freezer) / Door names", fridge_door_alert_minutes: "Porta del frigo aperta: avviso dopo / Fridge door alert after", oven_name: "Nome del forno / Oven name", oven_max_temp: "Temperatura massima / Max temperature", min_height: "Altezza minima (es. 50vh, per il pop-up) / Min height" });
   if (!customElements.get(ATAG)) customElements.define(ATAG, GlassAppliancesCard);
   window.customCards.push({ type: ATAG, name: "Glass Appliances Card", description: "One banner per appliance (oven for now), with real controls, in the same glass as the Home card.", preview: false });
   console.info(`%c GLASS-HOME-CARD %c ${VERSION} `, "background:#7a5ae0;color:#fff;border-radius:3px 0 0 3px", "background:#eee;color:#333;border-radius:0 3px 3px 0");
