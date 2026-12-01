@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.12.1";
+  const VERSION = "0.13.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -626,6 +626,117 @@
       wake: running ? 30000 : 0,
       ring: { color, noring: !(running && k !== "washing") && k !== "drying", p, on: k !== "docked" && k !== "idle", alert, svg: SVG_ROBOT, k: "robot" } };
   };
+
+  /* ================= lavatrice (integrazione hOn, nomi in italiano) =================
+     washer_prefix: es. «hw80_b14979tu1it» → sensor.hw80_b14979tu1it_stato, …; oppure a mano con washer_entities.
+     Da spenta la lavatrice non è in rete: tutte le entità sono «non disponibili». */
+  const WASHER_KEYS = {
+    conn: "binary_sensor:connettivita", remote: "binary_sensor:controllo_remoto", door: "binary_sensor:porta", doorlock: "binary_sensor:oblo_bloccato",
+    state: "sensor:stato", phase: "sensor:fase", prog: "sensor:programma", left: "sensor:tempo_rimanente", rinses: "sensor:risciacqui_rimanenti",
+    weight: "sensor:peso_stimato", errors: "sensor:errori", energy: "sensor:consumo_energetico_attuale", delayLeft: "sensor:ritardo_avvio",
+    sprog: "select:programma", stemp: "select:temperatura", sspin: "select:centrifuga", delay: "number:partenza_ritardata",
+    start: "button:avvia_programma", stop: "button:ferma_programma", pause: "switch:pausa",
+  };
+  const hasWasher = (c) => !!(c.washer_prefix || c.washer_entities);
+  const washerIds = (c) => {
+    const p = String(c.washer_prefix || "").trim(), over = c.washer_entities || {};
+    const out = {};
+    Object.entries(WASHER_KEYS).forEach(([k, v]) => { const [d, s] = v.split(":"); out[k] = over[k] || (p ? `${d}.${p}_${s}` : ""); });
+    return out;
+  };
+  const WSTR = {
+    it: {
+      washer: "Lavatrice", off: "Spenta", ready: "Accesa", readyR: "Pronta", delayed: "Programmata", weigh: "Pesa", wash: "Lava", rinse: "Risciacqua", spin: "Centrifuga",
+      paused: "In pausa", done: "Finita", error: "Errore", run: "Lava",
+      phases: ["Pesa", "Lava", "Risciacqua", "Centrifuga"],
+      prog: "Programma", temp: "Temperatura", spinL: "Centrifuga", delayL: "Partenza", load: "Bucato", tempSpin: "Temp. · giri", energy: "Energia",
+      cold: "Freddo", noSpin: "No", rpm: "giri", now: "subito", inT: (t) => `tra ${t}`, more: "Altri…",
+      start: "Avvia", pause: "Pausa", resume: "Riprendi", stop: "Ferma",
+      offLine: "Spenta: accendila per vedere programma e comandi", offHint: "Accendila per scegliere il programma", left: (t) => `mancano ${t}`, endsAt: (t) => `finisce alle ${t}`, doneAt: (t) => `alle ${t}`,
+      detailRun: (ph, t) => `${ph} · mancano ${t}`, detailRinse: (n, m, t) => `Risciacquo ${n} di ${m} · ${t}`, detailDone: (t) => `Finita alle ${t} · da svuotare`,
+      detailDelay: (t) => `Parte tra ${t}`, detailErr: (e) => `Errore ${e}: controlla il display`, sum: (p, t, g) => [p, t, g].filter(Boolean).join(" · "),
+      remoteOff: "Comandi dall'app spenti: per usarli premi «Remote» sulla lavatrice.",
+      homeRun: (ph, t) => `Lavatrice · ${ph.toLowerCase()} · ${t}`, homeDone: "Lavatrice finita · da svuotare", homeErr: "Lavatrice in errore", homePause: "Lavatrice in pausa", homeDelay: (t) => `Lavatrice parte tra ${t}`,
+      detailsHint: "Consumi e tutti i programmi in «Dettagli ›».",
+    },
+    en: {
+      washer: "Washer", off: "Off", ready: "On", readyR: "Ready", delayed: "Scheduled", weigh: "Weighing", wash: "Washing", rinse: "Rinsing", spin: "Spinning",
+      paused: "Paused", done: "Done", error: "Error", run: "Washing",
+      phases: ["Weigh", "Wash", "Rinse", "Spin"],
+      prog: "Program", temp: "Temperature", spinL: "Spin", delayL: "Start", load: "Load", tempSpin: "Temp · rpm", energy: "Energy",
+      cold: "Cold", noSpin: "No", rpm: "rpm", now: "now", inT: (t) => `in ${t}`, more: "More…",
+      start: "Start", pause: "Pause", resume: "Resume", stop: "Stop",
+      offLine: "Off: turn it on to see program and controls", offHint: "Turn it on to pick a program", left: (t) => `${t} left`, endsAt: (t) => `ends at ${t}`, doneAt: (t) => `at ${t}`,
+      detailRun: (ph, t) => `${ph} · ${t} left`, detailRinse: (n, m, t) => `Rinse ${n} of ${m} · ${t}`, detailDone: (t) => `Done at ${t} · unload it`,
+      detailDelay: (t) => `Starts in ${t}`, detailErr: (e) => `Error ${e}: check the display`, sum: (p, t, g) => [p, t, g].filter(Boolean).join(" · "),
+      remoteOff: "App control is off: press «Remote» on the washer to use these controls.",
+      homeRun: (ph, t) => `Washer · ${ph.toLowerCase()} · ${t}`, homeDone: "Washer done · unload it", homeErr: "Washer error", homePause: "Washer paused", homeDelay: (t) => `Washer starts in ${t}`,
+      detailsHint: "Energy and all programs in «Details ›».",
+    },
+  };
+  const wstr = (h) => WSTR[(h?.locale?.language || h?.language || "en").slice(0, 2)] || WSTR.en;
+  const SVG_WASHER = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="2.5" width="17" height="19" rx="2.5"/><path d="M3.5 7h17M7 4.8h.01M10 4.8h.01"/><circle cx="12" cy="14" r="4.6"/><path d="M9.5 14.6c.9-.8 1.8.6 2.7-.2s1.6-.5 2.2-.5"/></svg>';
+  /* programmi in testa (gli altri dietro «Altri…»), se la lavatrice li ha */
+  const WASHER_FAV = ["Eco 40-60", "Cotone", "Misti", "Rapido 57'", "Express 15'", "Delicati"];
+  /* durata totale del lavaggio: il tempo rimanente più alto visto da quando è partito (serve per l'anello) */
+  const WASH_MAX = {};
+  const washerModel = (h, c, now) => {
+    const T = wstr(h), ids = washerIds(c);
+    const st = (k) => h.states[ids[k]]?.state;
+    if (!h.states[ids.state] && !h.states[ids.conn]) return null;
+    const state = st("state"), phase = st("phase");
+    const offline = BAD.includes(state) || st("conn") === "off";
+    const errCode = st("errors");
+    const hasErr = !offline && !BAD.includes(errCode) && errCode !== "0" && String(errCode).toLowerCase() !== "none";
+    const left = num(h, ids.left), rinses = num(h, ids.rinses), delayLeft = num(h, ids.delayLeft);
+    const paused = st("pause") === "on" || ["pause", "paused"].includes(state);
+    let k;
+    if (offline) k = "off";
+    else if (hasErr) k = "error";
+    else if (state === "finished") k = "done";
+    else if (paused) k = "paused";
+    else if (state === "running") k = "run";
+    else if (["scheduled", "delayed"].includes(state) || (delayLeft || 0) > 0) k = "delayed";
+    else k = "ready";
+    const running = ["run", "paused"].includes(k);
+    /* fase: pesa, lava, risciacqua (anche le centrifughe fra un risciacquo e l'altro), centrifuga finale */
+    const phIdx = k === "done" ? 4 : phase === "weighing" ? 0 : ["washing", "prewash", "heating"].includes(phase) ? 1 : phase === "rinsing" ? 2 : phase === "spinning" ? ((rinses || 0) > 0 ? 2 : 3) : ["drying", "steam"].includes(phase) ? 3 : running ? 1 : -1;
+    const phName = phase === "spinning" ? T.spin : phIdx >= 0 && phIdx < 4 ? [T.weigh, T.wash, T.rinse, T.spin][phIdx] : T.run;
+    const key = ids.state;
+    if (running && left != null) WASH_MAX[key] = Math.max(WASH_MAX[key] || 0, left);
+    else if (!running && k !== "done") delete WASH_MAX[key];
+    const tot = WASH_MAX[key] || 0;
+    const p = k === "done" ? 1 : running && tot && left != null ? Math.min(1, Math.max(0.02, 1 - left / tot)) : 0;
+    const lang = h.locale?.language || h.language || "it";
+    const hhmm = (d) => d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    const AT = astr(h);
+    const leftTxt = left != null ? AT.min(Math.round(left)) : "";
+    const end = running && left != null && k !== "paused" ? new Date(now + left * 60000) : null;
+    const doneAt = k === "done" && h.states[ids.state] ? hhmm(new Date(h.states[ids.state].last_changed)) : "";
+    const tempV = st("stemp"), spinV = st("sspin"), prog = BAD.includes(st("sprog")) ? st("prog") : st("sprog");
+    const tempTxt = BAD.includes(tempV) ? "" : tempV === "0" ? T.cold : `${tempV}°`;
+    const spinTxt = BAD.includes(spinV) ? "" : spinV === "0" ? T.noSpin : spinV;
+    const remote = st("remote") === "on";
+    const color = k === "error" ? "#e53935" : k === "done" ? "var(--gh-ok)" : k === "paused" ? "var(--gh-heat)" : running ? (phIdx >= 2 ? "var(--gh-cool)" : "var(--gh-blue)") : k === "delayed" || (k === "ready" && remote) ? "var(--gh-blue)" : "var(--gh-mut)";
+    const chip = { off: T.off, error: T.error, done: T.done, paused: T.paused, run: phName, delayed: T.delayed, ready: remote ? T.readyR : T.ready }[k];
+    /* risciacqui: i rimanenti scendono (2 → 1 → 0); il totale è il più alto visto in questo lavaggio */
+    if (running && rinses != null) WASH_MAX[key + ":r"] = Math.max(WASH_MAX[key + ":r"] || 0, rinses);
+    else if (!running) delete WASH_MAX[key + ":r"];
+    const rinseTot = Math.max(WASH_MAX[key + ":r"] || 0, rinses || 0, 1);
+    const detail = {
+      off: T.offHint, error: T.detailErr(errCode), done: T.detailDone(doneAt), paused: `${T.paused} · ${T.left(leftTxt)}`,
+      run: phIdx === 2 && phase === "rinsing" && rinses != null ? T.detailRinse(rinseTot - rinses + 1 > rinseTot ? rinseTot : rinseTot - rinses + 1, rinseTot, leftTxt) : T.detailRun(phName, leftTxt),
+      delayed: T.detailDelay(delayLeft ? AT.min(Math.round(delayLeft)) : ""),
+      ready: T.sum(prog && !BAD.includes(prog) ? prog : "", tempTxt, spinTxt ? (spinV === "0" ? T.noSpin : `${spinV} ${T.rpm}`) : "") + (leftTxt ? ` · ${leftTxt}` : ""),
+    }[k];
+    const short = { run: T.homeRun(phName, leftTxt), paused: T.homePause, done: T.homeDone, error: T.homeErr, delayed: T.homeDelay(delayLeft ? AT.min(Math.round(delayLeft)) : "") }[k] || "";
+    const alert = k === "error";
+    return { ids, T, k, running, offline, alert, remote, phIdx, phName, left, leftTxt, end: end ? hhmm(end) : "", doneAt, rinses, prog, tempV, spinV, tempTxt, spinTxt,
+      weight: num(h, ids.weight), energy: num(h, ids.energy), detail, short, chip, color,
+      mini: running || k === "done" || k === "error" || k === "delayed",
+      wake: running ? 60000 - (now % 60000) + 500 : 0,
+      ring: { color, noring: !(running || k === "done"), p, on: k !== "off" && !(k === "ready" && !remote), alert, svg: SVG_WASHER, k: "washer" } };
+  };
   const RING_CSS = `
 .ring{position:relative;width:var(--s,34px);height:var(--s,34px);flex:none;display:grid;place-items:center}
 .ring svg.r{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
@@ -775,6 +886,7 @@
       if (hasOven(c)) { const o = ovenIds(c, false), l = ovenIds(c, true); ids.push(...Object.values(o), ...Object.values(l)); }
       if (hasFridge(c)) ids.push(...Object.values(fridgeIds(c)));
       if (hasRobot(c)) ids.push(...Object.values(robotIds(c)));
+      if (hasWasher(c)) ids.push(...Object.values(washerIds(c)));
       for (let i = 1; i <= 6; i++) if (c[`pill_${i}_passthrough_entity`]) ids.push(c[`pill_${i}_passthrough_entity`]);
       const lg = c.lights_entity && this._hass.states[c.lights_entity];
       if (lg && Array.isArray(lg.attributes.entity_id)) ids.push(...lg.attributes.entity_id);
@@ -896,21 +1008,22 @@
       }
       /* elettrodomestici: sempre visibile, sotto Clima; l'icona del forno solo se va o c'è un problema */
       clearTimeout(this._applTimer);
-      if (hasOven(c) || hasFridge(c) || hasRobot(c)) {
+      if (hasOven(c) || hasFridge(c) || hasRobot(c) || hasWasher(c)) {
         const T = astr(h), now = Date.now();
         const m = hasOven(c) ? ovenModel(h, c, now) : null;
         const f = hasFridge(c) ? fridgeModel(h, c, now) : null;
         const r = hasRobot(c) ? robotModel(h, c, now) : null;
-        /* frigo, robot, forno; frigo e robot compaiono solo quando lavorano o hanno un problema */
+        const w = hasWasher(c) ? washerModel(h, c, now) : null;
+        /* frigo, lavatrice, robot, forno; compaiono solo quando lavorano, hanno finito o hanno un problema */
         const rMini = r && (r.running || r.alert);
-        const minis = (f && (f.alert || f.special) ? ringHtml(f.ring, 34) : "") + (rMini ? ringHtml(r.ring, 34) : "") + (m && m.mini ? ringHtml(m.ring, 34) : "");
-        const busy = [f?.short, r?.short, m?.short].filter(Boolean);
-        const alert = !!(m?.alert || f?.alert || r?.alert);
+        const minis = (f && (f.alert || f.special) ? ringHtml(f.ring, 34) : "") + (w && w.mini ? ringHtml(w.ring, 34) : "") + (rMini ? ringHtml(r.ring, 34) : "") + (m && m.mini ? ringHtml(m.ring, 34) : "");
+        const busy = [f?.short, w?.short, r?.short, m?.short].filter(Boolean);
+        const alert = !!(m?.alert || f?.alert || r?.alert || w?.alert);
         const text = busy.length ? busy.join(" · ") : [T.allIdle, f?.idleText].filter(Boolean).join(" · ");
         /* icona a sinistra come gli altri riquadri: grigia se tutto è fermo, del colore di chi lavora, rossa se c'è un problema */
-        const icol = alert ? "#e53935" : m?.anyOn ? "var(--gh-heat)" : r?.running ? "var(--gh-blue)" : m?.up.k === "done" ? "var(--gh-ok)" : f?.special ? f.color : "";
-        top.push(`<div class="tile wide surf appl${icol ? " on-ico" : ""}" style="--c:${icol || "var(--gh-mut)"}" ${act("appliances", c.appliances_tap_action || { action: "none" }, null, m?.ids.job || f?.ids.set1 || r?.ids.vac)}><div class="ico">${SVG.appliances}</div><div class="t"><div class="n">${esc(c.appliances_name || T.appliances)}</div><div class="v${alert ? " alert" : ""}">${esc(text)}</div></div><div class="minis">${minis}</div></div>`);
-        const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity, r?.wake || Infinity);
+        const icol = alert ? "#e53935" : m?.anyOn ? "var(--gh-heat)" : r?.running ? "var(--gh-blue)" : w?.running ? w.color : w?.k === "done" || m?.up.k === "done" ? "var(--gh-ok)" : f?.special ? f.color : "";
+        top.push(`<div class="tile wide surf appl${icol ? " on-ico" : ""}" style="--c:${icol || "var(--gh-mut)"}" ${act("appliances", c.appliances_tap_action || { action: "none" }, null, m?.ids.job || f?.ids.set1 || r?.ids.vac || w?.ids.state)}><div class="ico">${SVG.appliances}</div><div class="t"><div class="n">${esc(c.appliances_name || T.appliances)}</div><div class="v${alert ? " alert" : ""}">${esc(text)}</div></div><div class="minis">${minis}</div></div>`);
+        const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity, r?.wake || Infinity, w?.wake || Infinity);
         if (wake !== Infinity) this._applTimer = setTimeout(() => { this._sig = ""; this._render(); }, wake);
       }
       if (c.covers_open_entity) {
@@ -1033,7 +1146,7 @@
       // inset 0 conta come impostato (riquadri compatti, margine dato dal tema)
       const hasInset = c.inset != null && c.inset !== "";
       /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file */
-      this.shadowRoot.innerHTML = `<style>${CSS}${hasOven(c) || hasFridge(c) || hasRobot(c) ? RING_CSS.replace(/\.ring/g, ".minis .ring") : ""}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${hasInset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${hasInset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
+      this.shadowRoot.innerHTML = `<style>${CSS}${hasOven(c) || hasFridge(c) || hasRobot(c) || hasWasher(c) ? RING_CSS.replace(/\.ring/g, ".minis .ring") : ""}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${hasInset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${hasInset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
       this._wire();
       this._attachWeather();
       if (this._locked && this._fitPx) this._setFit(this._fitPx);
@@ -1492,6 +1605,7 @@
             { name: "fridge_door_names", selector: { text: {} } },
             { name: "fridge_door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
             { name: "robot_entity", selector: { entity: { domain: "vacuum" } } },
+            { name: "washer_prefix", selector: { text: {} } },
             { name: "door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
             { name: "appliances_tap_action", selector: { ui_action: {} } },
           ] },
@@ -1980,10 +2094,27 @@ button{-webkit-tap-highlight-color:transparent;transition:transform .12s}
 button:active{transform:scale(.96)}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
+/* lavatrice */
+.phases{display:flex;gap:4px}
+.phases div{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.phases i{display:block;height:5px;border-radius:3px;background:var(--a-track)}
+.phases div.done i{background:color-mix(in srgb,var(--c) 45%,transparent)}
+.phases div.now i{background:var(--c)}
+.phases small{font-size:11px;color:var(--gh-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.phases div.now small{color:var(--c);font-weight:700}
+.warn{font-size:12.5px;line-height:1.35;padding:8px 10px;border-radius:12px;background:var(--a-chip);color:var(--gh-mut)}
+.acts button.go.wa{color:var(--gh-blue,#2f72d9);background:color-mix(in srgb,var(--gh-blue,#2f72d9) 16%,transparent)}
+/* apparecchio senza comandi da app (Remote della lavatrice, Smart Control del forno): comandi grigi, sbiaditi e non toccabili;
+   la scelta attuale resta leggibile con un bordo */
+.ban.noremote button:disabled{opacity:.38;filter:grayscale(1);pointer-events:none}
+.ban.noremote button:disabled[aria-pressed="true"]{opacity:.75;filter:none;background:none!important;box-shadow:inset 0 0 0 1.5px var(--gh-mut);color:var(--gh-fg)!important}
+.ban.noremote .ctl .row2>label,.ban.noremote>.row2>label{opacity:.5}
+.ban.noremote .step output{opacity:.45}
 `;
   class GlassAppliancesCard extends HTMLElement {
     setConfig(config) {
-      if (!config || !(hasOven(config) || hasFridge(config) || hasRobot(config))) throw new Error("oven_prefix, fridge_prefix or robot_entity is required");
+      if (!config || !(hasOven(config) || hasFridge(config) || hasRobot(config) || hasWasher(config))) throw new Error("oven_prefix, fridge_prefix, washer_prefix or robot_entity is required");
+      if (this._wopen == null) { try { this._wopen = localStorage.getItem("glass-appliances:open:washer") === "1"; } catch (_e) { this._wopen = false; } }
       if (this._ropen == null) { try { this._ropen = localStorage.getItem("glass-appliances:open:robot") === "1"; } catch (_e) { this._ropen = false; } }
       this._rsel = this._rsel || [];
       if (this._fopen == null) { try { this._fopen = localStorage.getItem("glass-appliances:open:fridge") === "1"; } catch (_e) { this._fopen = false; } }
@@ -2028,8 +2159,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (domain !== "homeassistant") this._touchUnlock();
       /* LocalThings aggiorna lo stato in ritardo: dopo il comando si chiede di rileggere subito l'apparecchio */
       const c = this._config, o = ovenIds(c, false), l = ovenIds(c, true);
-      const fr = hasFridge(c) ? fridgeIds(c) : {}, rb = hasRobot(c) ? robotIds(c) : {};
-      const again = [...new Set([].concat(data.entity_id || [], o.job, o.machine, o.light, l.job, l.machine, fr.auto, fr.cool, fr.freeze, fr.holiday, fr.set1, fr.set2, fr.myzone, rb.vac, rb.genius, rb.gmode, rb.cmode))].filter((e) => e && this._hass.states[e]);
+      const fr = hasFridge(c) ? fridgeIds(c) : {}, rb = hasRobot(c) ? robotIds(c) : {}, wa = hasWasher(c) ? washerIds(c) : {};
+      const again = [...new Set([].concat(data.entity_id || [], o.job, o.machine, o.light, l.job, l.machine, fr.auto, fr.cool, fr.freeze, fr.holiday, fr.set1, fr.set2, fr.myzone, rb.vac, rb.genius, rb.gmode, rb.cmode, wa.state, wa.phase, wa.pause, wa.sprog, wa.stemp, wa.sspin, wa.left))].filter((e) => e && this._hass.states[e]);
       const refresh = () => this._hass && Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: again })).catch(() => {});
       [1500, 5000, 12000].forEach((ms) => setTimeout(refresh, ms));
       return Promise.resolve(this._hass.callService(domain, service, data)).catch((e) => {
@@ -2059,7 +2190,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const h = this._hass, c = this._config;
       if (!h || !c || !this.shadowRoot) return;
       const now = Date.now();
-      const ids = hasOven(c) ? ovenIds(c, false) : {}, lids = hasOven(c) ? ovenIds(c, true) : {}, fids = hasFridge(c) ? fridgeIds(c) : {}, rids = hasRobot(c) ? robotIds(c) : {};
+      const ids = hasOven(c) ? ovenIds(c, false) : {}, lids = hasOven(c) ? ovenIds(c, true) : {}, fids = hasFridge(c) ? fridgeIds(c) : {}, rids = hasRobot(c) ? robotIds(c) : {}, wids = hasWasher(c) ? washerIds(c) : {};
       /* modalità del robot scelte dalla card: valgono finché il robot non le conferma */
       if (hasRobot(c)) {
         const real = robotModel(h, c, now, {});
@@ -2075,7 +2206,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         if (real && this._pend.fmode?.v === real.mode) delete this._pend.fmode;
         if (real && this._pend.fzmode?.v === real.fz) delete this._pend.fzmode;
       }
-      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._rsel.join() + ["oven", "fridge", "robot"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
+      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._wopen + !!this._wmore + this._rsel.join() + ["oven", "fridge", "robot", "washer"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids), ...Object.values(wids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
       if (sig === this._sig) return;
       this._sig = sig;
       const m = hasOven(c) ? ovenModel(h, c, now) : null;
@@ -2083,9 +2214,10 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       /* la modalità del robot è una scelta della card: parte con Avvia (il robot non la tiene se gliela si manda prima) */
       const rm = this._rmode;
       const r = hasRobot(c) ? robotModel(h, c, now, rm ? { rgenius: { v: rm.genius }, rdeep: { v: rm.deep }, rgmode: rm.gmode ? { v: rm.gmode } : undefined, rcmode: rm.cmode ? { v: rm.cmode } : undefined } : {}) : null;
+      const w = hasWasher(c) ? washerModel(h, c, now) : null;
       const scheme = h.themes?.darkMode ? "dark" : "light";
-      /* frigo, robot, forno */
-      const body = (f ? this._fridge(f) : "") + (r ? this._robot(r) : "") + (hasOven(c) ? (m ? this._oven(m) : `<div class="ban"><div class="v">${esc(astr(h).unav)}</div></div>`) : "");
+      /* frigo, lavatrice, robot, forno */
+      const body = (f ? this._fridge(f) : "") + (w ? this._washer(w) : "") + (r ? this._robot(r) : "") + (hasOven(c) ? (m ? this._oven(m) : `<div class="ban"><div class="v">${esc(astr(h).unav)}</div></div>`) : "");
       /* min_height (es. 50vh): nel pop-up dal basso, con una riga sola il foglio sarebbe bassissimo */
       const mh = c.min_height ? String(c.min_height).replace(/[^0-9a-z.%]/gi, "") : "";
       /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file (come nella Home) */
@@ -2105,9 +2237,99 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       this._wireOven(m);
       this._wireFridge(f);
       this._wireRobot(r);
+      this._wireWasher(w);
       clearTimeout(this._wakeT);
-      const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity, r?.wake || Infinity);
+      const wake = Math.min(m?.wake || Infinity, f?.wake || Infinity, r?.wake || Infinity, w?.wake || Infinity);
       if (wake !== Infinity) this._wakeT = setTimeout(() => { this._sig = ""; this._render(); }, wake);
+    }
+
+    /* ---------- lavatrice ---------- */
+    _washer(w) {
+      const h = this._hass, c = this._config, T = w.T, ids = w.ids;
+      /* da spenta non c'è niente da aprire: riga chiusa, senza freccia */
+      const open = !!this._wopen && !w.offline;
+      const name = esc(c.washer_name || T.washer);
+      const head = `<div class="bh tog" data-wtoggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(w.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${w.alert && !open ? " alert" : ""}">${esc(w.detail)}</div></div><span class="st${w.alert ? " alert" : ""}" style="--c:${w.color}">${esc(w.chip)}</span>${w.offline ? "" : `<span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span>`}</div>`;
+      if (!open) return `<div class="ban mini${w.alert ? " alert" : ""}" style="--c:${w.color}">${head}</div>`;
+      if (w.offline) return `<div class="ban" style="--c:${w.color}">${head}<div class="v note">${esc(T.offLine)}</div></div>`;
+      /* senza «Remote» sulla lavatrice i comandi dall'app non vanno: grigi e non toccabili, con l'avviso al posto del lucchetto */
+      const ctl = w.running || ["ready", "delayed"].includes(w.k);
+      const noRemote = !w.remote && ctl;
+      const dis = !w.remote || this._isLocked("washer") ? " disabled" : "";
+      /* finita o in errore non ci sono comandi: niente lucchetto né avviso */
+      const top = !ctl ? "" : noRemote ? `<div class="warn">${esc(T.remoteOff)}</div>` : this._lockRow("washer", false);
+      let body;
+      if (w.running || w.k === "done" || w.k === "error") {
+        const big = w.k === "done" ? `<div class="big"><b>${esc(T.done)}</b><span>${esc(T.doneAt(w.doneAt))}</span></div>`
+          : w.k === "error" ? `<div class="v alert">${esc(w.detail)}</div>`
+          : `<div class="big"><b>${esc(w.leftTxt || "—")}</b><span>${esc(w.k === "paused" ? T.paused : w.end ? T.endsAt(w.end) : "")}</span></div>`;
+        const phases = w.k === "error" ? "" : `<div class="phases">${T.phases.map((n, i) => `<div class="${i < w.phIdx ? "done" : i === w.phIdx ? "now" : ""}"><i></i><small>${esc(n)}</small></div>`).join("")}</div>`;
+        const showE = w.k === "done" && w.energy;
+        const facts = `<div class="facts"><div><small>${esc(T.prog)}</small><span>${esc(w.prog && !BAD.includes(w.prog) ? w.prog : "–")}</span></div><div><small>${esc(T.tempSpin)}</small><span>${esc([w.tempTxt, w.spinTxt].filter(Boolean).join(" · ") || "–")}</span></div><div><small>${esc(showE ? T.energy : T.load)}</small><span>${showE ? `${String(w.energy).replace(".", ",")} kWh` : w.weight ? `${w.weight} kg` : "–"}</span></div></div>`;
+        const acts = w.running ? `<div class="acts">${w.k === "paused" ? `<button class="go wa" data-wact="resume"${dis}>${esc(T.resume)}</button>` : `<button data-wact="pause"${dis}>${esc(T.pause)}</button>`}<button data-wact="stop"${dis}>${esc(T.stop)}</button></div>` : "";
+        body = big + phases + facts + acts;
+      } else {
+        /* accesa e ferma (o programmata): programma, temperatura, giri, partenza; ogni scelta va subito alla lavatrice */
+        const P = this._pend;
+        const sp = h.states[ids.sprog], opts = sp?.attributes.options || [];
+        const curP = P.wprog?.v ?? sp?.state, curT = P.wtemp?.v ?? h.states[ids.stemp]?.state, curS = P.wspin?.v ?? h.states[ids.sspin]?.state;
+        const favSrc = Array.isArray(c.washer_programs) && c.washer_programs.length ? c.washer_programs : WASHER_FAV;
+        const fav = favSrc.filter((o) => opts.includes(o));
+        const progs = this._wmore ? [...fav, ...opts.filter((o) => !fav.includes(o))] : (BAD.includes(curP) || fav.includes(curP) ? fav : [curP, ...fav]);
+        const chips = (row, items, cur, attr, fmt, extra = "") => `<div class="modes" data-row="${row}">${items.map((o) => `<button ${attr}="${esc(o)}" class="bl" aria-pressed="${o === cur}"${dis}>${esc(fmt(o))}</button>`).join("")}${extra}</div>`;
+        const temps = h.states[ids.stemp]?.attributes.options || [], spins = h.states[ids.sspin]?.attributes.options || [];
+        const dly = h.states[ids.delay], pd = P.wdelay, dv = pd ? pd.v : num(h, ids.delay) || 0;
+        body = `${opts.length ? `<div class="row2"><label>${esc(T.prog)}</label>${chips("wp", progs, curP, "data-wprog", (o) => o, this._wmore || opts.length <= fav.length ? "" : `<button data-wmore${dis}>${esc(T.more)}</button>`)}</div>` : ""}
+          ${temps.length ? `<div class="row2"><label>${esc(T.temp)}</label>${chips("wt", temps, curT, "data-wtemp", (o) => (o === "0" ? T.cold : `${o}°`))}</div>` : ""}
+          ${spins.length ? `<div class="row2"><label>${esc(T.spinL)}</label>${chips("ws", spins, curS, "data-wspin", (o) => (o === "0" ? T.noSpin : o))}</div>` : ""}
+          ${dly ? `<div class="row2"><label>${esc(T.delayL)}</label><div class="step"><button data-wdelay="-1" aria-label="−30 min"${dis}>−</button><output class="${pd ? "pend" : ""}">${esc(dv ? T.inT(astr(h).min(dv)) : T.now)}</output><button data-wdelay="1" aria-label="+30 min"${dis}>+</button></div></div>` : ""}
+          <div class="acts"><button class="go wa" data-wact="start"${dis}>${esc(T.start)}</button></div>`;
+      }
+      return `<div class="ban${w.alert ? " alert" : ""}${noRemote ? " noremote" : ""}" style="--c:${w.color}">
+        ${head}
+        ${top}
+        ${body}
+        ${this._werr ? `<div class="v alert">${esc(this._werr)}</div>` : ""}
+        <div class="v note">${esc(T.detailsHint)}</div>
+      </div>`;
+    }
+
+    _wireWasher(w) {
+      if (!w) return;
+      const root = this.shadowRoot, h = this._hass, ids = w.ids;
+      const rerender = () => { this._sig = ""; this._render(); };
+      root.querySelectorAll("[data-wtoggle]").forEach((el) => {
+        const go = () => {
+          this._wopen = !this._wopen;
+          try { localStorage.setItem("glass-appliances:open:washer", this._wopen ? "1" : ""); } catch (_e) { /* niente memoria */ }
+          rerender();
+        };
+        el.addEventListener("click", go);
+        el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+      });
+      /* la scelta si vede subito; sparisce quando la lavatrice la conferma (o dopo 10 s) */
+      const pick = (key, id, option) => {
+        this._pend[key] = { v: option, id, t: null };
+        setTimeout(() => { if (this._pend[key]?.v === option) { delete this._pend[key]; rerender(); } }, 10000);
+        this._call("select", "select_option", { entity_id: id, option });
+        rerender();
+      };
+      root.querySelectorAll("[data-wprog]").forEach((b) => b.addEventListener("click", () => pick("wprog", ids.sprog, b.dataset.wprog)));
+      root.querySelectorAll("[data-wtemp]").forEach((b) => b.addEventListener("click", () => pick("wtemp", ids.stemp, b.dataset.wtemp)));
+      root.querySelectorAll("[data-wspin]").forEach((b) => b.addEventListener("click", () => pick("wspin", ids.sspin, b.dataset.wspin)));
+      root.querySelectorAll("[data-wmore]").forEach((b) => b.addEventListener("click", () => { this._wmore = true; this._touchUnlock(); rerender(); }));
+      root.querySelectorAll("[data-wdelay]").forEach((b) => b.addEventListener("click", () => {
+        const st = h.states[ids.delay], step = Number(st?.attributes.step) || 30;
+        this._bump("wdelay", ids.delay, Number(b.dataset.wdelay) * step, Number(st?.attributes.min ?? 0), Number(st?.attributes.max ?? 1410), 0);
+      }));
+      root.querySelectorAll("[data-wact]").forEach((b) => b.addEventListener("click", () => {
+        const a = b.dataset.wact;
+        if (a === "start") this._call("button", "press", { entity_id: ids.start });
+        if (a === "stop") this._call("button", "press", { entity_id: ids.stop });
+        if (a === "pause") this._call("switch", "turn_on", { entity_id: ids.pause });
+        if (a === "resume") this._call("switch", "turn_off", { entity_id: ids.pause });
+        this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: "light" }));
+      }));
     }
 
     /* ---------- robot ---------- */
@@ -2379,7 +2601,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const chip = !open && v.on && v.temp != null && !m.alarm && !both ? `${Math.round(v.temp)}°` : m.st;
       const head = `<div class="bh tog" data-toggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(m.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${m.alert && !open ? " alert" : ""}">${esc(open ? sub || detail : detail)}</div></div>${m.doorOpen && (open || !m.doorLate) ? `<span class="door${m.doorLate ? " late" : ""}" title="${esc(T.door)}" aria-label="${esc(T.door)}">${SVG_DOOR}</span>` : ""}<span class="st${m.alarm ? " alert" : ""}${chip !== m.st ? " deg" : ""}">${esc(chip)}</span><span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></div>`;
       if (!open) return `<div class="ban mini${m.alert ? " alert" : ""}" style="--c:${v.color}">${head}</div>`;
-      return `<div class="ban${m.alert ? " alert" : ""}" style="--c:${v.color}">
+      /* Smart Control spento: comandi grigi e non toccabili come nella lavatrice (luce e Ferma restano attivi) */
+      return `<div class="ban${m.alert ? " alert" : ""}${remoteOff && !unav ? " noremote" : ""}" style="--c:${v.color}">
         ${head}
         ${this._lockRow("oven", unav || (remoteOff && !v.on))}
         ${m.dual ? `<div class="cavs">${tab("up", T.upperT, m.up)}${tab("low", T.lowerT, m.lo)}</div>` : ""}
@@ -2394,7 +2617,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           ${v.on ? "" : `<div class="v note">${esc(T.noTimerStart)}</div>`}
           <div class="row2"${v.on ? "" : " hidden"}><label>${T.timer}</label><div class="step"><button data-step="time" data-d="-5" aria-label="−5 min"${dis}>−</button><output class="${ptime ? "pend" : ""}">${esc(timeV ? T.min(timeV) : T.noTimer)}</output><button data-step="time" data-d="5" aria-label="+5 min"${dis}>+</button></div></div>
         </div>
-        ${remoteOff ? `<div class="v note">${esc(T.remoteOff)}</div>` : ""}
+        ${remoteOff ? `<div class="warn">${esc(T.remoteOff)}</div>` : ""}
         ${this._err ? `<div class="v alert">${esc(this._err)}</div>` : ""}
         <div class="acts">${v.on ? `<button class="pri" data-act="stop"${olocked ? " disabled" : ""}>${esc(T.stop + where)}</button>` : `<button class="go" data-act="start"${dis}>${esc(T.start + where)}</button>`}${light ? `<button data-act="light"${pl ? ' class="wait" disabled' : ""}>${esc(lightTxt)}</button>` : ""}</div>
       </div>`;
@@ -2475,6 +2698,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           { name: "robot_name", selector: { text: {} } },
           { name: "robot_room_names", selector: { text: {} } },
           { name: "robot_zones", selector: { text: {} } },
+          { name: "washer_prefix", selector: { text: {} } },
+          { name: "washer_name", selector: { text: {} } },
           { name: "door_alert_minutes", selector: { number: { min: 0, max: 30, step: 0.5, unit_of_measurement: "min", mode: "box" } } },
           { name: "oven_max_temp", selector: { number: { min: 100, max: 300, step: 5, unit_of_measurement: "°C", mode: "box" } } },
           { name: "min_height", selector: { text: {} } },
@@ -2488,8 +2713,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       return { oven_prefix: s ? s.slice(7, -"_stato_macchina".length) : "" };
     }
   }
-  Object.assign(LABELS, { robot_entity: "Robot aspirapolvere (Dreame) / Robot vacuum", robot_name: "Nome del robot / Robot name", robot_room_names: "Nomi delle stanze: 1=Sala, 2=Cucina, … / Room names", robot_zones: "Zone: Zona giorno=1 2 9; Zona notte=6 8 / Zones", fridge_prefix: "Frigo: prefisso delle entità (es. frigo) / Fridge entity prefix", fridge_name: "Nome del frigo / Fridge name", fridge_door_names: "Nomi delle porte: porta zona 1, porta 2 zona 1, freezer (es. Sinistra, Destra, Freezer) / Door names", fridge_door_alert_minutes: "Porta del frigo aperta: avviso dopo / Fridge door alert after", oven_name: "Nome del forno / Oven name", oven_max_temp: "Temperatura massima / Max temperature", min_height: "Altezza minima (es. 50vh, per il pop-up) / Min height" });
+  Object.assign(LABELS, { washer_prefix: "Lavatrice: prefisso delle entità hOn (es. hw80_b14979tu1it) / Washer entity prefix", washer_name: "Nome della lavatrice / Washer name", robot_entity: "Robot aspirapolvere (Dreame) / Robot vacuum", robot_name: "Nome del robot / Robot name", robot_room_names: "Nomi delle stanze: 1=Sala, 2=Cucina, … / Room names", robot_zones: "Zone: Zona giorno=1 2 9; Zona notte=6 8 / Zones", fridge_prefix: "Frigo: prefisso delle entità (es. frigo) / Fridge entity prefix", fridge_name: "Nome del frigo / Fridge name", fridge_door_names: "Nomi delle porte: porta zona 1, porta 2 zona 1, freezer (es. Sinistra, Destra, Freezer) / Door names", fridge_door_alert_minutes: "Porta del frigo aperta: avviso dopo / Fridge door alert after", oven_name: "Nome del forno / Oven name", oven_max_temp: "Temperatura massima / Max temperature", min_height: "Altezza minima (es. 50vh, per il pop-up) / Min height" });
   if (!customElements.get(ATAG)) customElements.define(ATAG, GlassAppliancesCard);
-  window.customCards.push({ type: ATAG, name: "Glass Appliances Card", description: "One banner per appliance (oven for now), with real controls, in the same glass as the Home card.", preview: false });
+  window.customCards.push({ type: ATAG, name: "Glass Appliances Card", description: "One banner per appliance (fridge, washer, robot vacuum, oven), with real controls, in the same glass as the Home card.", preview: false });
   console.info(`%c GLASS-HOME-CARD %c ${VERSION} `, "background:#7a5ae0;color:#fff;border-radius:3px 0 0 3px", "background:#eee;color:#333;border-radius:0 3px 3px 0");
 })();
