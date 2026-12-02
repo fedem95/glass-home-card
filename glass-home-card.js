@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.17.0";
+  const VERSION = "0.18.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -2766,7 +2766,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       lastWash: "Ultimo lavaggio", offLast: (t) => `Spenta · ultimo lavaggio ${t}`, offNoHist: "Spenta", from: (a, b) => `${a} → ${b}`, offWhy: "Da spenta la lavatrice non è in rete: qui sotto gli ultimi valori letti.",
       duration: "durata", minutes: "minuti", ends: (t) => `fine ${t}`, ready: "pronta a partire", toEmpty: "da svuotare", turnOn: "accendila per scegliere",
       oven: "Forno", whole: "Vano intero", light: "Luce", sounds: "Suoni", child: "Blocco bambini", childSub: "si cambia solo dal forno", on: "attivo", off: "spento", smart: "Smart Control", door: "Sportello", doorOpen: "aperto", doorClosed: "chiuso",
-      lastUse: (t) => `Spento · ultimo uso ${t}`, pick: "Scegli", needMode: "Scegli una modalità per avviare", noTimerS: "senza timer", timerAfter: "si mette dopo l'avvio", lightDoor: "accesa dallo sportello", lastCook: "Ultima cottura", noCook: "Nessuna cottura negli ultimi 7 giorni", smartOn: "Smart Control acceso", smartOff: "Smart Control spento", alarmNone: "Nessun allarme", at: (t) => `alle ${t}`, yesterday: (t) => `ieri alle ${t}`, more: "Altri…", details: "Dettagli",
+      lastUse: (t) => `Spento · ultimo uso ${t}`, pick: "Scegli", needMode: "Scegli una modalità per avviare", noTimerS: "senza timer", timerAfter: "si mette dopo l'avvio", lightDoor: "accesa dallo sportello", lastCook: "Ultima cottura", noCook: "Nessuna cottura negli ultimi 7 giorni", smartOn: "Smart Control acceso", smartOff: "Smart Control spento", alarmNone: "Nessun allarme", program: "Programma", endL: "Fine", remoteOn: "Remote acceso", remoteOff: "Remote spento", washesN: (n) => `${n} lavaggi`, at: (t) => `alle ${t}`, yesterday: (t) => `ieri alle ${t}`, more: "Altri…", details: "Dettagli",
       robotNote: "Per il robot metti la card Dreame in robot_card.",
     },
     en: {
@@ -2780,7 +2780,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       lastWash: "Last wash", offLast: (t) => `Off · last wash ${t}`, offNoHist: "Off", from: (a, b) => `${a} → ${b}`, offWhy: "When off the washer is not on the network: below are the last values read.",
       duration: "duration", minutes: "minutes", ends: (t) => `ends ${t}`, ready: "ready to start", toEmpty: "unload it", turnOn: "turn it on to choose",
       oven: "Oven", whole: "Single cavity", light: "Light", sounds: "Sounds", child: "Child lock", childSub: "changed only on the oven", on: "on", off: "off", smart: "Smart Control", door: "Door", doorOpen: "open", doorClosed: "closed",
-      lastUse: (t) => `Off · last used ${t}`, pick: "Choose", needMode: "Choose a mode to start", noTimerS: "no timer", timerAfter: "set it after starting", lightDoor: "on because the door is open", lastCook: "Last cook", noCook: "No cooking in the last 7 days", smartOn: "Smart Control on", smartOff: "Smart Control off", alarmNone: "No alarm", at: (t) => `at ${t}`, yesterday: (t) => `yesterday at ${t}`, more: "More…", details: "Details",
+      lastUse: (t) => `Off · last used ${t}`, pick: "Choose", needMode: "Choose a mode to start", noTimerS: "no timer", timerAfter: "set it after starting", lightDoor: "on because the door is open", lastCook: "Last cook", noCook: "No cooking in the last 7 days", smartOn: "Smart Control on", smartOff: "Smart Control off", alarmNone: "No alarm", program: "Program", endL: "Ends", remoteOn: "Remote on", remoteOff: "Remote off", washesN: (n) => `${n} washes`, at: (t) => `at ${t}`, yesterday: (t) => `yesterday at ${t}`, more: "More…", details: "Details",
       robotNote: "For the robot put the Dreame card in robot_card.",
     },
   };
@@ -2878,6 +2878,16 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
 .zrow button:disabled{opacity:.45;cursor:default}
 .og{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;--oven-w:min(160px,40vw)}
 .og glass-appliance-art{grid-column:1;grid-row:1 / 3;align-self:start}
+.og.wg{--washer-w:min(140px,36vw)}
+.og .fbox.s{grid-column:1;grid-row:3}
+.og .fbox.d{grid-column:2;grid-row:3}
+.acts2{display:flex;gap:8px}
+.acts2 .bigact{flex:1}
+.bigact.soft{background:var(--a-chip);color:var(--gh-fg)}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pgrid button{min-height:36px;padding:5px 6px;border-radius:12px;border:0;background:var(--a-chip);color:var(--gh-fg);font-size:12.5px;font-weight:600;line-height:1.2;font-family:inherit;cursor:pointer}
+.pgrid button[aria-pressed="true"]{background:color-mix(in srgb,var(--gh-blue) 22%,transparent);color:var(--gh-blue)}
+.pgrid button:disabled{opacity:.45;cursor:default}
 .og .fbox{justify-content:center}
 .og .fbox.m{grid-column:2;grid-row:1}
 .og .fbox.t{grid-column:2;grid-row:2}
@@ -3102,7 +3112,47 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
 .sc .fdoor .face{box-shadow:inset 0 -14px 18px -10px rgba(120,190,255,.45)}
 .feet{height:4px;margin:0 8%;display:flex;justify-content:space-between}
 .feet i{width:6px;height:4px;background:#55585d;border-radius:0 0 1px 1px}
-@media (prefers-reduced-motion: reduce){.odoor,.fdoor,.front{transition:none}.fan .fanw{animation:none}}
+/* lavatrice */
+.wa{--w:var(--washer-w,140px);width:var(--w);perspective:700px}
+.w-cab{position:relative;height:calc(var(--w)*1.32);border-radius:4px 4px 3px 3px;background:linear-gradient(100deg,#e9ebee,#fbfbfc 35%,#f1f2f4 70%,#dfe1e4);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.08)}
+:host([dark]) .w-cab{background:linear-gradient(100deg,#d5d8dc,#eceef0 35%,#e2e4e7 70%,#c9ccd0)}
+.w-top{position:absolute;left:0;right:0;top:0;height:calc(var(--w)*.17);border-radius:4px 4px 0 0;background:linear-gradient(180deg,#24262b,#0b0c0e);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 0 #c8cbd0;overflow:hidden}
+.w-top::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,rgba(255,255,255,.12) 0 26%,transparent 26.5%);pointer-events:none}
+.w-logo{position:absolute;left:5%;top:16%;font-size:7px;font-weight:700;color:rgba(255,255,255,.85)}
+.w-drawer{position:absolute;left:5%;top:52%;width:22%;height:24%;border-radius:1.5px;background:#050607;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12)}
+.w-split{position:absolute;left:33%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.08)}
+.w-lbl{position:absolute;left:38%;right:28%;top:52%;height:26%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 5px,transparent 5px 9px);opacity:.35;-webkit-mask:linear-gradient(180deg,#000 0 30%,transparent 30% 60%,#000 60%);mask:linear-gradient(180deg,#000 0 30%,transparent 30% 60%,#000 60%)}
+.w-disp{position:absolute;left:46%;top:14%;font-size:8px;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.18);transition:color .4s;white-space:nowrap}
+.on .w-disp{color:#d9ecff;text-shadow:0 0 5px rgba(120,180,255,.8)}
+.done .w-disp{color:#9fe39a;text-shadow:0 0 5px rgba(100,220,100,.7)}
+.w-knob{position:absolute;right:15%;top:50%;width:calc(var(--w)*.1);aspect-ratio:1;transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle,#1b1d21 55%,#0a0b0c 56%);box-shadow:0 0 0 1.5px #a9adb3;transition:box-shadow .4s}
+.on .w-knob{box-shadow:0 0 0 1.5px #a9adb3,0 0 6px 2px rgba(80,150,255,.85)}
+.w-pwr{position:absolute;right:4%;top:44%;width:7%;height:16%;border-radius:2px;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35)}
+.on .w-pwr{box-shadow:inset 0 0 0 .5px rgba(150,200,255,.9)}
+.w-filter{position:absolute;right:9%;bottom:5%;width:calc(var(--w)*.12);aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1),inset 0 1px 1px rgba(0,0,0,.06)}
+.w-door{position:absolute;left:50%;top:calc(var(--w)*.31);width:calc(var(--w)*.74);aspect-ratio:1;margin-left:calc(var(--w)*-.37);transform-style:preserve-3d}
+.w-bowl{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,#2b2e33 0 55%,#17191c 56% 100%);box-shadow:inset 0 3px 8px rgba(0,0,0,.6);overflow:hidden}
+.lit .w-bowl{background:radial-gradient(circle,#3d4148 0 55%,#202226 56% 100%)}
+.w-drum{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.05) 0 1.2px,transparent 1.4px) 0 0/7px 7px,radial-gradient(circle,#4a4e55,#2a2d32 70%);box-shadow:inset 0 0 10px rgba(0,0,0,.7)}
+.turn .w-drum{animation:wrot 4s linear infinite}
+.fast .w-drum{animation:wrot .45s linear infinite}
+@keyframes wrot{to{transform:rotate(360deg)}}
+.w-drum i{position:absolute;width:16%;height:7%;left:42%;top:4%;background:#6b7078;border-radius:3px}
+.w-drum i + i{transform:rotate(120deg);transform-origin:50% 650%}
+.w-water{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(180deg,rgba(120,180,235,.55),rgba(60,120,200,.65));transition:height .8s}
+.wet .w-water{height:34%}
+.rinse .w-water{height:26%;background:linear-gradient(180deg,rgba(170,215,250,.5),rgba(100,160,220,.6))}
+.w-ring{position:absolute;inset:0;border-radius:50%;transform-origin:4% 50%;transition:transform .8s cubic-bezier(.3,.9,.3,1);transform-style:preserve-3d}
+.w-ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(135deg,#ffffff,#c9cdd2 40%,#f4f5f6 60%,#a9aeb5);-webkit-mask:radial-gradient(closest-side,transparent 88%,#000 89%);mask:radial-gradient(closest-side,transparent 88%,#000 89%)}
+.w-ring::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.25);pointer-events:none}
+.w-glass{position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle at 38% 32%,rgba(30,34,40,.35),rgba(8,9,11,.78) 70%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.6),inset 0 4px 10px rgba(0,0,0,.5)}
+.w-glass::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(125deg,rgba(255,255,255,.22) 0 18%,transparent 18.5% 60%,rgba(255,255,255,.06) 60.5%)}
+.on .w-glass{background:radial-gradient(circle at 38% 32%,rgba(30,34,40,.15),rgba(8,9,11,.5) 70%)}
+.w-handle{position:absolute;right:13%;top:22%;width:10%;height:56%;border-radius:0 40px 40px 0;border:2.5px solid #e9ebee;border-left:0;transform:translateZ(3px);opacity:.9}
+.open .w-ring{transform:rotateY(-75deg)}
+.w-feet{height:4px;margin:0 8%;display:flex;justify-content:space-between}
+.w-feet i{width:8px;height:4px;background:#8b8f95;border-radius:0 0 1px 1px}
+@media (prefers-reduced-motion: reduce){.odoor,.fdoor,.front,.w-ring{transition:none}.fan .fanw,.w-drum{animation:none!important}}
 `;
   /* quali parti scaldano per ogni modalità del forno */
   const ovenHeat = (code) => {
@@ -3115,19 +3165,20 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
   };
   /* ultimo stato disegnato per ogni apparecchio: il nuovo elemento parte da lì e anima il passaggio */
   const ART_PREV = {};
+  const ART_ROOT = { oven: "oa", fridge: "fa", washer: "wa" };
   class GlassApplianceArt extends HTMLElement {
     connectedCallback() {
       const kind = this.getAttribute("kind"), cls = this.getAttribute("cls") || "";
       if (!this.shadowRoot) this.attachShadow({ mode: "open" });
       const html = (this.querySelector("template")?.innerHTML) || "";
       const prev = ART_PREV[kind];
-      this.shadowRoot.innerHTML = `<style>${ART_CSS}</style><div class="${kind === "oven" ? "oa" : "fa"} ${prev ?? cls}">${html}</div>`;
+      this.shadowRoot.innerHTML = `<style>${ART_CSS}</style><div class="${ART_ROOT[kind]} ${prev ?? cls}">${html}</div>`;
       ART_PREV[kind] = cls;
       if (prev != null && prev !== cls) {
         /* si forza il calcolo dello stile vecchio, poi si mette il nuovo: parte la transizione (niente fotogrammi da aspettare) */
         const root = this.shadowRoot.lastElementChild;
         void root.offsetWidth;
-        root.className = `${kind === "oven" ? "oa" : "fa"} ${cls}`;
+        root.className = `${ART_ROOT[kind]} ${cls}`;
       }
     }
   }
@@ -3145,6 +3196,13 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         <div class="zone u"></div><div class="zone l"></div><div class="divider"></div><div class="lamp"></div></div>
         <div class="odoor"><div class="glass"><div class="win"></div></div>${o.brand ? `<div class="ologo">${esc(o.brand)}</div>` : ""}<div class="handle"></div><div class="oedge"></div></div></div>
       <div class="kick"></div>`, o.dark);
+  };
+  /* o: { on, done, turn, fast, wet, rinse, open, disp, brand, dark } */
+  const washerArt = (o) => {
+    const cls = [o.on && "on", o.done && "done", o.turn && "turn", o.fast && "fast", o.wet && "wet", o.rinse && "rinse", o.open && "open", (o.turn || o.open) && "lit"].filter(Boolean).join(" ");
+    return artEl("washer", cls, `<div class="w-cab"><div class="w-top">${o.brand ? `<span class="w-logo">${esc(o.brand)}</span>` : ""}<span class="w-drawer"></span><span class="w-split"></span><span class="w-lbl"></span><span class="w-disp">${esc(o.disp || "")}</span><span class="w-knob"></span><span class="w-pwr"></span></div>
+      <div class="w-door"><div class="w-bowl"><div class="w-drum"><i></i><i></i></div><div class="w-water"></div></div><div class="w-ring"><div class="w-glass"></div><div class="w-handle"></div></div></div>
+      <div class="w-filter"></div></div><div class="w-feet"><i></i><i></i></div>`, o.dark);
   };
   /* o: { doorL, doorR, drawer: {open,late}, t1, t2, sc, sf, hol, brand, dispenser, dark } */
   const fridgeArt = (o) => {
@@ -3420,7 +3478,9 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           const end = (sh[i].lc ?? sh[i].lu) * 1000;
           let start = null;
           for (let j = i - 1; j >= 0; j--) { if (sh[j].s === "running") start = (sh[j].lc ?? sh[j].lu) * 1000; else if (start != null) break; }
-          lastWash = { end, start, prog: lastOk(ids.prog, end + 300000), water: lastOk(ids.water, end + 300000), energy: lastOk(ids.energy, end + 300000), weight: lastOk(ids.weight, end + 300000) };
+          /* acqua ed energia del lavaggio: a fine ciclo la lavatrice le rimette a zero, quindi il valore più alto visto durante il lavaggio */
+          const peak = (id) => { const a = (hist?.[id] || []).filter((x) => { const t = (x.lc ?? x.lu) * 1000; return t >= (start ?? end - 6 * 3600000) && t <= end + 300000 && Number(x.s) > 0; }).map((x) => Number(x.s)); return a.length ? Math.max(...a) : null; };
+          lastWash = { end, start, prog: lastOk(ids.prog, end + 300000), water: peak(ids.water), energy: peak(ids.energy), weight: lastOk(ids.weight, end + 300000) };
           break;
         }
       }
@@ -3432,9 +3492,13 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (off) sub = lastWash ? D.offLast(this._when(lastWash.end)) : D.offNoHist;
       const ringP = k === "done" ? 1 : run ? w.ring.p : 0;
       const lenTxt = (a, b) => (a && b ? A.min(Math.max(1, Math.round((b - a) / 60000))) : "");
+      /* a lavaggio finito i contatori tornano a zero: in quel caso i valori del lavaggio appena chiuso */
+      const pos = (x) => (Number(x) > 0 ? Number(x) : null);
+      const doneWat = pos(val(ids.water)) ?? (k === "done" ? lastWash?.water : null);
+      const doneEn = pos(w.energy) ?? (k === "done" ? lastWash?.energy : null);
       let stats;
       if (off) stats = lastWash ? [["clock", lenTxt(lastWash.start, lastWash.end) || "–", ""], ...(lastWash.water ? [["drop", n1(lastWash.water, 0), "L"]] : []), ...(lastWash.energy ? [["bolt", n1(lastWash.energy, 2), "kWh"]] : [])] : [];
-      else if (k === "done") stats = [["clock", w.doneAt || "–", ""], ...(val(ids.water) ? [["drop", n1(val(ids.water), 0), "L"]] : []), ...(w.energy ? [["bolt", n1(w.energy, 2), "kWh"]] : [])];
+      else if (k === "done") stats = [["clock", w.doneAt || "–", ""], ...(doneWat ? [["drop", n1(doneWat, 0), "L"]] : []), ...(doneEn ? [["bolt", n1(doneEn, 2), "kWh"]] : [])];
       else stats = [["clock", w.leftTxt || "–", ""], ...(w.tempTxt ? [["thermo", w.tempTxt, ""]] : []), ...(w.spinTxt ? [["spin", w.spinTxt, w.spinV === "0" ? "" : T.rpm]] : []), ...(run && w.weight ? [["kg", n1(w.weight), "kg"]] : [])];
       /* pillola: il programma; da ferma si tocca per sceglierlo */
       const progName = w.prog && !BAD.includes(w.prog) ? w.prog : "";
@@ -3447,7 +3511,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         const favSrc = Array.isArray(c.washer_programs) && c.washer_programs.length ? c.washer_programs : WASHER_FAV;
         const fav = favSrc.filter((o) => opts.includes(o));
         const list = this._wmore ? [...fav, ...opts.filter((o) => !fav.includes(o))] : (BAD.includes(curP) || fav.includes(curP) ? fav : [curP, ...fav]);
-        picker = `<div class="wrapchips" style="--c:var(--gh-blue);justify-content:center">${list.map((o) => `<button data-wprog="${esc(o)}" aria-pressed="${o === curP}"${dis}>${esc(o)}</button>`).join("")}${this._wmore || opts.length <= fav.length ? "" : `<button data-wmore${dis}>${esc(T.more)}</button>`}</div>`;
+        picker = `<div class="pgrid">${list.map((o) => `<button data-wprog="${esc(o)}" aria-pressed="${o === curP}"${dis}>${esc(o)}</button>`).join("")}${this._wmore || opts.length <= fav.length ? "" : `<button data-wmore${dis}>${esc(T.more)}</button>`}</div>`;
       }
       const R = 88, C = 2 * Math.PI * R;
       const centre = off ? `<b class="w">${esc(T.off)}</b><span>${esc(D.turnOn)}</span>`
@@ -3474,20 +3538,15 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           h.states[ids.night] ? this._li("moon", "var(--gh-blue)", D.night, D.nightSub, this._sw(ids.night, dis)) : "",
           rOpts.length ? this._li("spin", "var(--gh-blue)", D.rinses, "", `<div class="seg2">${rOpts.map((o) => `<button data-dsel="${esc(ids.rinsesel)}" data-opt="${esc(o)}" aria-pressed="${o === rCur}"${dis}>${esc(o)}</button>`).join("")}</div>`) : "",
         ].join("");
-        setup = `<div class="sec ctl"><h3>${esc(D.set)}</h3>
-          ${temps.length ? `<div class="row2"><label>${esc(T.temp)}</label>${chips("wt", temps, curT, "data-wtemp", (o) => (o === "0" ? T.cold : `${o}°`))}</div>` : ""}
-          ${spins.length ? `<div class="row2"><label>${esc(T.spinL)}</label>${chips("ws", spins, curS, "data-wspin", (o) => (o === "0" ? T.noSpin : o))}</div>` : ""}
-          ${dly ? `<div class="row2"><label>${esc(T.delayL)}</label><div class="step"><button data-wdelay="-1" aria-label="−30 min"${dis}>−</button><output class="${pd ? "pend" : ""}">${esc(dv ? T.inT(A.min(dv)) : T.now)}</output><button data-wdelay="1" aria-label="+30 min"${dis}>+</button></div></div>` : ""}
-        </div>
-        ${opt ? `<div class="sec ctl"><h3>${esc(D.options)}</h3><div class="dl">${opt}</div></div>` : ""}`;
+        setup = opt ? `<div class="sec ctl"><h3>${esc(D.options)}</h3><div class="dl">${opt}</div></div>` : "";
       }
       /* consumi del lavaggio */
       let usage = "";
       if (run || k === "done") {
-        const det = val(ids.det), soft = val(ids.soft), wat = val(ids.water);
+        const det = val(ids.det), soft = val(ids.soft), wat = run ? pos(val(ids.water)) : doneWat, en = run ? pos(w.energy) : doneEn;
         const rows = [
           wat ? this._li("drop", "var(--gh-cool)", D.water, "", `<span class="val">${n1(wat, 0)} L</span>`) : "",
-          w.energy != null ? this._li("bolt", "var(--gh-heat)", D.energy, "", `<span class="val">${n1(w.energy, 2)} kWh</span>`) : "",
+          en ? this._li("bolt", "var(--gh-heat)", D.energy, "", `<span class="val">${n1(en, 2)} kWh</span>`) : "",
           w.weight ? this._li("kg", "var(--gh-blue)", D.load, D.weighed, `<span class="val">${n1(w.weight)} kg</span>`) : "",
           det || soft ? this._li("leaf", "var(--gh-ok)", D.detSoft, D.autoDose, `<span class="val">${[det ? `${n1(det, 0)} g` : "–", soft ? `${n1(soft, 0)} g` : "–"].join(" · ")}</span>`) : "",
         ].join("");
@@ -3504,22 +3563,48 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       ].join("");
       const careRow = (id, ico, name) => { const s = st(id); if (BAD.includes(s)) return ""; return this._li(ico, s === "on" ? "var(--gh-heat)" : "var(--gh-ok)", name, "", `<span class="val ${s === "on" ? "bad" : "ok"}">${esc(s === "on" ? D.needed : D.notNeeded)}</span>`); };
       const care = careRow(ids.drum, "spin", D.drum) + careRow(ids.filter, "drop", D.filter);
-      return `<div class="dc${w.alert ? " alert" : ""}${noRemote ? " noremote" : ""}" style="--c:${w.color}">
-        ${this._dHead({ color: w.color, title: c.washer_name || T.washer, sub, subAlert, p: run || k === "done" ? ringP : null, stats, pill, more: ids.state })}
-        ${picker}
-        ${!ctl ? "" : noRemote ? `<div class="warnrow">${DI.warn}${esc(T.remoteOff)}</div>` : this._lockRow("washer", false)}
+      /* riquadri: temperatura e giri si cambiano scorrendo le scelte della lavatrice, la partenza a passi di 30 minuti */
+      const P = this._pend, ready = ["ready", "delayed"].includes(k);
+      const tOpts = h.states[ids.stemp]?.attributes.options || [], sOpts = h.states[ids.sspin]?.attributes.options || [];
+      const curT = P.wtemp?.v ?? st(ids.stemp), curS = P.wspin?.v ?? st(ids.sspin);
+      const tTxt = (o) => (BAD.includes(o) || o == null ? "—" : o === "0" ? T.cold : `${o}°`);
+      const sTxt = (o) => (BAD.includes(o) || o == null ? "—" : o === "0" ? T.noSpin : o);
+      const near = (list, cur, d) => { const i = list.indexOf(cur); const j = i < 0 ? 0 : Math.min(list.length - 1, Math.max(0, i + d)); return list[j]; };
+      const stepBtns = (attr, list, cur) => `<div class="pm"><button ${attr}="${esc(near(list, cur, -1) ?? "")}" aria-label="−"${dis || !list.length || list.indexOf(cur) <= 0 ? " disabled" : ""}>−</button><button ${attr}="${esc(near(list, cur, 1) ?? "")}" aria-label="+"${dis || !list.length || list.indexOf(cur) >= list.length - 1 ? " disabled" : ""}>+</button></div>`;
+      const dv = P.wdelay ? P.wdelay.v : num(h, ids.delay) || 0;
+      const fmtHM = (mins) => (mins == null ? "" : `${Math.floor(mins / 60)}:${String(Math.round(mins % 60)).padStart(2, "0")}`);
+      const shownT = run ? w.tempTxt || tTxt(w.tempV) : tTxt(curT), shownS = run ? (w.spinV === "0" ? T.noSpin : w.spinV || "—") : sTxt(curS);
+      const boxP = `<div class="fbox m" style="--c:var(--gh-blue)"><small>${esc(D.program)}</small>${canPick ? `<button class="msel" data-pick aria-expanded="${!!this._pick}"${dis}><span>${esc(this._pend.wprog?.v ?? progName)}</span>${DI.chev}</button>` : `<b class="sm">${esc(off || !progName ? "—" : progName)}</b>`}</div>`;
+      const boxT = `<div class="fbox t" style="--c:var(--gh-blue)"><small>${esc(T.temp)}</small><b class="${P.wtemp ? "pend" : ""}${String(shownT).length > 4 ? " sm" : ""}">${esc(off ? "—" : shownT)}</b>${ready && tOpts.length ? stepBtns("data-wtemp", tOpts, curT) : ""}</div>`;
+      const boxS = `<div class="fbox s" style="--c:var(--gh-blue)"><small>${esc(T.spinL)}</small><b class="${P.wspin ? "pend" : ""}${String(shownS).length > 4 ? " sm" : ""}">${esc(off ? "—" : shownS)}</b>${ready && sOpts.length ? stepBtns("data-wspin", sOpts, curS) : ""}</div>`;
+      const boxD = run || k === "done"
+        ? `<div class="fbox d" style="--c:var(--gh-blue)"><small>${esc(k === "done" ? T.done : D.endL)}</small><b>${esc(k === "done" ? w.doneAt || "–" : w.end || "–")}</b><span class="nt">${esc(k === "done" ? D.toEmpty : w.leftTxt ? T.left(w.leftTxt) : "")}</span></div>`
+        : `<div class="fbox d" style="--c:var(--gh-blue)"><small>${esc(T.delayL)}</small><b class="sm${P.wdelay ? " pend" : ""}">${esc(off ? "—" : dv ? T.inT(A.min(dv)) : T.now)}</b>${ready && h.states[ids.delay] ? `<div class="pm"><button data-wdelay="-1" aria-label="−30 min"${dis}>−</button><button data-wdelay="1" aria-label="+30 min"${dis}>+</button></div>` : ""}</div>`;
+      const runOn = run && k !== "paused";
+      const art = washerArt({ on: runOn || ready, done: k === "done", turn: runOn, fast: runOn && w.phIdx === 3, wet: run && w.phIdx <= 1, rinse: run && w.phIdx === 2, open: st(ids.door) === "on", brand: c.washer_brand, dark: !!h.themes?.darkMode,
+        disp: off ? "" : run ? fmtHM(w.left) : k === "done" ? "End" : fmtHM(w.left) });
+      const bigActs = run
+        ? `<div class="acts2">${k === "paused" ? `<button class="bigact go" data-wact="resume"${dis}>${esc(T.resume)}</button>` : `<button class="bigact soft" data-wact="pause"${dis}>${esc(T.pause)}</button>`}<button class="bigact stop" data-wact="stop"${dis}>${esc(T.stop)}</button></div>`
+        : ready ? `<button class="bigact go" data-wact="start"${dis}>${esc(dv ? `${T.start} · ${T.inT(A.min(dv))}` : T.start)}</button>` : "";
+      const errCode = st(ids.errors), hasErr = k === "error" || (!BAD.includes(errCode) && errCode != null && errCode !== "0" && String(errCode).toLowerCase() !== "none");
+      const lastRow = lastWash ? this._li("history", "var(--gh-ok)", D.lastWash, [lastWash.start ? D.from(this._when(lastWash.start), this._when(lastWash.end)) : this._when(lastWash.end), lastWash.prog].filter(Boolean).join(" · "), lastWash.weight ? `<span class="val">${n1(lastWash.weight)} kg</span>` : "") : "";
+      const totTxt = [cyc ? D.washesN(Math.round(Number(cyc))) : "", wt ? (Number(wt) >= 1000 ? `${n1(Number(wt) / 1000)} m³` : `${n1(wt, 0)} L`) : "", et ? `${n1(et, 0)} kWh` : ""].filter(Boolean).join(" · ");
+      return `<div class="dc${w.alert ? " alert" : ""}" style="--c:${w.color}">
+        <div class="hicons"><span style="--c:${off ? "var(--gh-mut)" : "var(--gh-ok)"}" title="${esc(off ? D.offline : D.online)}" aria-label="${esc(off ? D.offline : D.online)}">${DI.wifi}</span><span style="--c:${w.remote && !off ? "var(--gh-ok)" : "var(--gh-mut)"}" title="${esc(w.remote ? D.remoteOn : D.remoteOff)}" aria-label="${esc(w.remote ? D.remoteOn : D.remoteOff)}">${DI.remote}</span><span style="--c:${hasErr ? "var(--a-red)" : "var(--gh-mut)"}" title="${esc(hasErr ? String(errCode) : D.noErr)}" aria-label="${esc(hasErr ? String(errCode) : D.noErr)}">${DI.warn}</span></div>
+        ${this._dHead({ color: w.color, title: c.washer_name || T.washer, sub, subAlert, p: run || k === "done" ? ringP : null, stats })}
+        ${ctl && w.remote ? this._lockRow("washer", false) : ""}
         <div class="stage">
-          <div class="drum"><svg class="r" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--a-track)" stroke-width="7"/>${ringP ? `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${w.color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(C * ringP).toFixed(1)} ${C.toFixed(1)}"/>` : ""}</svg><div class="in">${centre}</div></div>
           ${phases}
-          ${acts}
+          <div class="og wg">${art}${boxP}${boxT}${boxS}${boxD}</div>
+          ${picker}
+          ${bigActs}
+          ${off ? `<div class="note">${esc(D.turnOn)}</div>` : ""}
         </div>
         ${this._werr ? `<div class="warnrow red">${DI.warn}${esc(this._werr)}</div>` : ""}
         ${setup}
         ${usage}
-        ${last}
-        ${off && (tot || last) ? `<div class="note">${esc(D.offWhy)}</div>` : ""}
-        ${tot ? `<div class="sec"><h3>${esc(D.total)}</h3><div class="dl">${tot}</div></div>` : ""}
-        ${care ? `<div class="sec"><h3>${esc(D.care)}</h3><div class="dl">${care}</div></div>` : ""}
+        ${lastRow ? `<div class="sec"><h3>${esc(D.today)}</h3><div class="dl">${lastRow}</div></div>` : ""}
+        ${totTxt || care ? `<div class="sec"><h3>${esc(T.washer)}</h3><div class="dl">${totTxt ? this._li("shirt", "var(--gh-mut)", D.total, totTxt, "") : ""}${care}</div></div>` : ""}
       </div>`;
     }
 
@@ -3597,6 +3682,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           lastRun.mode = before(m.ids.mode); lastRun.set = before(m.ids.setpoint);
         }
       }
+      if (lastRun && !unav && !v.on && v.k !== "done" && !m.doorLate && !m.alarm) sub = D.lastUse(this._when(lastRun.end));
       const cloud = h.states[m.ids.cloud], cloudOk = cloud ? cloud.state === "on" : !unav;
       const hasMode = curMode && curMode !== "no_operation";
       const pick = this._opick && !dis;
@@ -3634,10 +3720,10 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
 
     static getConfigForm() {
       const base = GlassAppliancesCard.getConfigForm();
-      return { ...base, schema: [...base.schema.filter((s) => s.name !== "min_height"), { name: "default_tab", selector: { select: { options: ["fridge", "washer", "robot", "oven"] } } }, { name: "oven_brand", selector: { text: {} } }, { name: "fridge_brand", selector: { text: {} } }, { name: "fridge_dispenser", selector: { boolean: {} } }] };
+      return { ...base, schema: [...base.schema.filter((s) => s.name !== "min_height"), { name: "default_tab", selector: { select: { options: ["fridge", "washer", "robot", "oven"] } } }, { name: "oven_brand", selector: { text: {} } }, { name: "fridge_brand", selector: { text: {} } }, { name: "fridge_dispenser", selector: { boolean: {} } }, { name: "washer_brand", selector: { text: {} } }] };
     }
   }
-  Object.assign(LABELS, { default_tab: "Scheda all'apertura / Tab shown first", oven_brand: "Scritta sul vetro del forno / Oven glass label", fridge_brand: "Scritta sulla porta del frigo / Fridge door label", fridge_dispenser: "Frigo con dispenser d'acqua / Fridge water dispenser", robot_card: "Card del robot (YAML) / Robot card" });
+  Object.assign(LABELS, { default_tab: "Scheda all'apertura / Tab shown first", oven_brand: "Scritta sul vetro del forno / Oven glass label", fridge_brand: "Scritta sulla porta del frigo / Fridge door label", fridge_dispenser: "Frigo con dispenser d'acqua / Fridge water dispenser", washer_brand: "Scritta sulla lavatrice / Washer label", robot_card: "Card del robot (YAML) / Robot card" });
   if (!customElements.get(DTAG)) customElements.define(DTAG, GlassApplianceDetailCard);
   window.customCards.push({ type: DTAG, name: "Glass Appliance Detail Card", description: "Detailed appliance page: pill tabs and one big card per appliance (fridge, washer, oven; the robot uses its own card), same glass and controls as the appliances card.", preview: false });
 
