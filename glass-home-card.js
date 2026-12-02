@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.13.2";
+  const VERSION = "0.17.0";
   const HOLD_MS = 600;
 
   const STR = {
@@ -308,7 +308,7 @@
     duration: "sensor:tempo_di_funzionamento", end: "sensor:fine_stimata", alarm: "sensor:codice_allarme", temp: "sensor:temperatura",
     door: "binary_sensor:sportello", lock: "binary_sensor:blocco_bambini", remote: "binary_sensor:smart_control",
     setpoint: "number:valore_impostato", cook_time: "number:tempo_di_cottura", mode: "select:modalita_di_cottura",
-    start: "button:avvia_cottura", stop: "button:arresto", light: "switch:lampada",
+    start: "button:avvia_cottura", stop: "button:arresto", light: "switch:lampada", cloud: "binary_sensor:connesso_al_cloud",
   };
   const ovenIds = (c, lower) => {
     const p = String(c.oven_prefix || "").trim(), over = (lower ? c.oven_lower_entities : c.oven_entities) || {};
@@ -2161,7 +2161,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       return `<div class="lockrow${lk ? "" : " open"}"><span>${esc(lk ? L.locked : L.unlocked)}</span><button data-unlock="${k}" aria-pressed="${!lk}">${ico}${esc(lk ? L.edit : L.relock)}</button></div>`;
     }
 
-    _call(domain, service, data) {
+    _call(domain, service, data, quiet) {
       if (domain !== "homeassistant") this._touchUnlock();
       /* LocalThings aggiorna lo stato in ritardo: dopo il comando si chiede di rileggere subito l'apparecchio */
       const c = this._config, o = ovenIds(c, false), l = ovenIds(c, true);
@@ -2169,6 +2169,9 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const again = [...new Set([].concat(data.entity_id || [], o.job, o.machine, o.light, l.job, l.machine, fr.auto, fr.cool, fr.freeze, fr.holiday, fr.set1, fr.set2, fr.myzone, rb.vac, rb.genius, rb.gmode, rb.cmode, wa.state, wa.phase, wa.pause, wa.sprog, wa.stemp, wa.sspin, wa.left))].filter((e) => e && this._hass.states[e]);
       const refresh = () => this._hass && Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: again })).catch(() => {});
       [1500, 5000, 12000].forEach((ms) => setTimeout(refresh, ms));
+      /* quiet: websocket diretto (niente avviso nero di HA) e niente riga rossa: lo stato vero arriva dalla rilettura.
+         Serve per la luce del forno: funziona anche con Smart Control spento, ma LocalThings risponde con un errore */
+      if (quiet) return Promise.resolve(this._hass.callWS({ type: "call_service", domain, service, service_data: data })).catch(() => {});
       return Promise.resolve(this._hass.callService(domain, service, data)).catch((e) => {
         this._err = `${astr(this._hass).err}: ${e?.message || e}`;
         clearTimeout(this._errT);
@@ -2197,6 +2200,14 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (!h || !c || !this.shadowRoot) return;
       const now = Date.now();
       const ids = hasOven(c) ? ovenIds(c, false) : {}, lids = hasOven(c) ? ovenIds(c, true) : {}, fids = hasFridge(c) ? fridgeIds(c) : {}, rids = hasRobot(c) ? robotIds(c) : {}, wids = hasWasher(c) ? washerIds(c) : {};
+      this._prepPend(h, c, now);
+      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._wopen + !!this._wmore + this._rsel.join() + ["oven", "fridge", "robot", "washer"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids), ...Object.values(wids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
+      if (sig === this._sig) return;
+      this._sig = sig;
+      this._renderBody(h, c, now);
+    }
+    /* valori in attesa: via quando l'apparecchio li conferma */
+    _prepPend(h, c, now) {
       /* modalità del robot scelte dalla card: valgono finché il robot non le conferma */
       if (hasRobot(c)) {
         const real = robotModel(h, c, now, {});
@@ -2212,9 +2223,8 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         if (real && this._pend.fmode?.v === real.mode) delete this._pend.fmode;
         if (real && this._pend.fzmode?.v === real.fz) delete this._pend.fzmode;
       }
-      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._wopen + !!this._wmore + this._rsel.join() + ["oven", "fridge", "robot", "washer"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids), ...Object.values(wids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
-      if (sig === this._sig) return;
-      this._sig = sig;
+    }
+    _renderBody(h, c, now) {
       const m = hasOven(c) ? ovenModel(h, c, now) : null;
       const f = hasFridge(c) ? fridgeModel(h, c, now, this._pend) : null;
       /* la modalità del robot è una scelta della card: parte con Avvia (il robot non la tiene se gliela si manda prima) */
@@ -2650,6 +2660,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       root.querySelectorAll("[data-cav]").forEach((b) => b.addEventListener("click", () => { this._cav = b.dataset.cav; this._scroll = 0; this._sig = ""; this._render(); }));
       root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
         const key = `mode${low() ? 2 : 1}`, option = b.dataset.mode;
+        this._opick = false;
         this._pend[key] = { v: option, id: id().mode, t: null };
         setTimeout(() => { if (this._pend[key]?.v === option) { delete this._pend[key]; this._sig = ""; this._render(); } }, 6000);
         this._call("select", "select_option", { entity_id: id().mode, option });
@@ -2687,7 +2698,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
           const want = h.states[m.ids.light]?.state === "on" ? "off" : "on";
           this._pend.light = { v: want, id: m.ids.light, t: null };
           setTimeout(() => { if (this._pend.light?.v === want) { delete this._pend.light; this._sig = ""; this._render(); } }, 30000);
-          this._call("switch", want === "on" ? "turn_on" : "turn_off", { entity_id: m.ids.light });
+          this._call("switch", want === "on" ? "turn_on" : "turn_off", { entity_id: m.ids.light }, true);
           this._sig = ""; this._render();
         }
         this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: "light" }));
@@ -2726,5 +2737,909 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
   Object.assign(LABELS, { washer_prefix: "Lavatrice: prefisso delle entità hOn (es. hw80_b14979tu1it) / Washer entity prefix", washer_name: "Nome della lavatrice / Washer name", robot_entity: "Robot aspirapolvere (Dreame) / Robot vacuum", robot_name: "Nome del robot / Robot name", robot_room_names: "Nomi delle stanze: 1=Sala, 2=Cucina, … / Room names", robot_zones: "Zone: Zona giorno=1 2 9; Zona notte=6 8 / Zones", fridge_prefix: "Frigo: prefisso delle entità (es. frigo) / Fridge entity prefix", fridge_name: "Nome del frigo / Fridge name", fridge_door_names: "Nomi delle porte: porta zona 1, porta 2 zona 1, freezer (es. Sinistra, Destra, Freezer) / Door names", fridge_door_alert_minutes: "Porta del frigo aperta: avviso dopo / Fridge door alert after", oven_name: "Nome del forno / Oven name", oven_max_temp: "Temperatura massima / Max temperature", min_height: "Altezza minima (es. 50vh, per il pop-up) / Min height" });
   if (!customElements.get(ATAG)) customElements.define(ATAG, GlassAppliancesCard);
   window.customCards.push({ type: ATAG, name: "Glass Appliances Card", description: "One banner per appliance (fridge, washer, robot vacuum, oven), with real controls, in the same glass as the Home card.", preview: false });
+
+  /* ================= vista Elettrodomestici: una card dettagliata per volta, nello stile della card del robot =================
+     Pillole in alto per scegliere; ogni card: titolo al centro, sottotitolo, barra, valori con icona, pillola, rotella.
+     I comandi sono gli stessi del pop-up (stessi data-*, stessi _wireX); il robot è la card Dreame in robot_card. */
+  const DTAG = "glass-appliance-detail-card";
+  const FRIDGE_EXTRA = { t1: "sensor:temperatura_zona_1", t2: "sensor:temperatura_zona_2" };
+  const WASHER_EXTRA = {
+    water: "sensor:consumo_acqua_attuale", wtot: "sensor:acqua_totale_consumata", etot: "sensor:energia_totale_consumata", cycles: "sensor:cicli_totali",
+    wavg: "sensor:consumo_idrico_medio", det: "sensor:detersivo_erogato", soft: "sensor:ammorbidente_erogato",
+    drum: "binary_sensor:pulizia_cestello", filter: "binary_sensor:pulizia_filtro",
+    prewash: "switch:prelavaggio", fresh: "switch:mantieni_fresco", night: "switch:buonanotte", rinsesel: "select:numero_di_risciacqui",
+  };
+  const extraIds = (prefix, over, map) => {
+    const p = String(prefix || "").trim(), out = {};
+    Object.entries(map).forEach(([k, v]) => { const [d, s] = v.split(":"); out[k] = (over || {})[k] || (p ? `${d}.${p}_${s}` : ""); });
+    return out;
+  };
+  const DSTR = {
+    it: {
+      fridgeT: "frigo", freezerT: "freezer", closedAll: "chiuse", openN: (n) => `${n} aperta`, allClosed: "tutto chiuso", openDoor: (n) => `${n.toLowerCase()} aperta`,
+      setTo: (v) => `impostato ${v}`, modes: "Modalità", fridgeM: "Frigo", freezerM: "Freezer", autoOn: "Il frigo regola da solo temperature e modalità", autoOff: "Regola le temperature qui o scegli una modalità qui sotto", autoLock: "Spegni Auto-Set per scegliere", tempLock: "Con una modalità accesa la sua temperatura la regola il frigo", openHist: "Cronologia aperture", openNone: "Nessuna apertura nelle ultime 24 ore", openTot: (n) => `${n} ${n === 1 ? "apertura" : "aperture"} nelle ultime 24 ore`, secs: (n) => `${n} s`, modeOff: "Tocca di nuovo per spegnerla", presets: "Profili rapidi", today: "Oggi", status: "Stato",
+      openings: "Aperture", lastOpen: (t) => `ultima ${t}`, longest: (t) => `la più lunga ${t}`, none: "nessuna", temp24: "Temperatura frigo, ultime 24 ore", minmax: (a, b) => `min ${a} · max ${b}`,
+      link: "Collegamento", online: "in rete", offline: "non risponde", errors: "Errori", noErr: "nessuno",
+      thisWash: "Questo lavaggio", soFar: "Finora", water: "Acqua", energy: "Energia", load: "Bucato", weighed: "pesato all'inizio", detSoft: "Detersivo · ammorbidente", autoDose: "dose automatica",
+      options: "Opzioni", prewash: "Prelavaggio", fresh: "Mantieni fresco", freshSub: "gira il bucato ogni tanto dopo la fine", night: "Buonanotte", nightSub: "più silenziosa", rinses: "Risciacqui",
+      set: "Imposta", total: "In totale", washes: "Lavaggi", avg: (l) => `media ${l} a lavaggio`, care: "Manutenzione", drum: "Pulizia cestello", filter: "Pulizia filtro", needed: "da fare", notNeeded: "non serve",
+      lastWash: "Ultimo lavaggio", offLast: (t) => `Spenta · ultimo lavaggio ${t}`, offNoHist: "Spenta", from: (a, b) => `${a} → ${b}`, offWhy: "Da spenta la lavatrice non è in rete: qui sotto gli ultimi valori letti.",
+      duration: "durata", minutes: "minuti", ends: (t) => `fine ${t}`, ready: "pronta a partire", toEmpty: "da svuotare", turnOn: "accendila per scegliere",
+      oven: "Forno", whole: "Vano intero", light: "Luce", sounds: "Suoni", child: "Blocco bambini", childSub: "si cambia solo dal forno", on: "attivo", off: "spento", smart: "Smart Control", door: "Sportello", doorOpen: "aperto", doorClosed: "chiuso",
+      lastUse: (t) => `Spento · ultimo uso ${t}`, pick: "Scegli", needMode: "Scegli una modalità per avviare", noTimerS: "senza timer", timerAfter: "si mette dopo l'avvio", lightDoor: "accesa dallo sportello", lastCook: "Ultima cottura", noCook: "Nessuna cottura negli ultimi 7 giorni", smartOn: "Smart Control acceso", smartOff: "Smart Control spento", alarmNone: "Nessun allarme", at: (t) => `alle ${t}`, yesterday: (t) => `ieri alle ${t}`, more: "Altri…", details: "Dettagli",
+      robotNote: "Per il robot metti la card Dreame in robot_card.",
+    },
+    en: {
+      fridgeT: "fridge", freezerT: "freezer", closedAll: "closed", openN: (n) => `${n} open`, allClosed: "all closed", openDoor: (n) => `${n.toLowerCase()} open`,
+      setTo: (v) => `set ${v}`, modes: "Modes", fridgeM: "Fridge", freezerM: "Freezer", autoOn: "The fridge sets temperatures and modes by itself", autoOff: "Set the temperatures here or pick a mode below", autoLock: "Turn Auto-Set off to choose", tempLock: "With a mode on, the fridge sets that temperature", openHist: "Door history", openNone: "No door opened in the last 24 hours", openTot: (n) => `${n} ${n === 1 ? "opening" : "openings"} in the last 24 hours`, secs: (n) => `${n} s`, modeOff: "Tap again to turn it off", presets: "Quick presets", today: "Today", status: "Status",
+      openings: "Openings", lastOpen: (t) => `last ${t}`, longest: (t) => `longest ${t}`, none: "none", temp24: "Fridge temperature, last 24 hours", minmax: (a, b) => `min ${a} · max ${b}`,
+      link: "Connection", online: "online", offline: "not answering", errors: "Errors", noErr: "none",
+      thisWash: "This wash", soFar: "So far", water: "Water", energy: "Energy", load: "Load", weighed: "weighed at the start", detSoft: "Detergent · softener", autoDose: "auto dosing",
+      options: "Options", prewash: "Prewash", fresh: "Keep fresh", freshSub: "tumbles the load now and then after the end", night: "Good night", nightSub: "quieter", rinses: "Rinses",
+      set: "Set", total: "In total", washes: "Washes", avg: (l) => `${l} per wash on average`, care: "Care", drum: "Drum cleaning", filter: "Filter cleaning", needed: "due", notNeeded: "not needed",
+      lastWash: "Last wash", offLast: (t) => `Off · last wash ${t}`, offNoHist: "Off", from: (a, b) => `${a} → ${b}`, offWhy: "When off the washer is not on the network: below are the last values read.",
+      duration: "duration", minutes: "minutes", ends: (t) => `ends ${t}`, ready: "ready to start", toEmpty: "unload it", turnOn: "turn it on to choose",
+      oven: "Oven", whole: "Single cavity", light: "Light", sounds: "Sounds", child: "Child lock", childSub: "changed only on the oven", on: "on", off: "off", smart: "Smart Control", door: "Door", doorOpen: "open", doorClosed: "closed",
+      lastUse: (t) => `Off · last used ${t}`, pick: "Choose", needMode: "Choose a mode to start", noTimerS: "no timer", timerAfter: "set it after starting", lightDoor: "on because the door is open", lastCook: "Last cook", noCook: "No cooking in the last 7 days", smartOn: "Smart Control on", smartOff: "Smart Control off", alarmNone: "No alarm", at: (t) => `at ${t}`, yesterday: (t) => `yesterday at ${t}`, more: "More…", details: "Details",
+      robotNote: "For the robot put the Dreame card in robot_card.",
+    },
+  };
+  const dstr = (h) => DSTR[(h?.locale?.language || h?.language || "en").slice(0, 2)] || DSTR.en;
+  const DI = {
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
+    thermo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M4.9 6l14.2 12M4.9 18 19.1 6M9 3.5l3 2 3-2M9 20.5l3-2 3 2"/></svg>',
+    door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M8 5v2M8 13v4"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    spin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>',
+    kg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 8h11l2.5 13H4z"/><circle cx="12" cy="5" r="2.5"/></svg>',
+    drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+    pct: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" stroke="none" opacity=".35"/></svg>',
+    lamp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+    sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>',
+    leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5-6"/></svg>',
+    fan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 2 3 0 5M14 12c4 0 7 1 7 4 0 2-3 2-5 0M12 14c0 4-1 7-4 7-2 0-2-3 0-5M10 12c-4 0-7-1-7-4 0-2 3-2 5 0"/></svg>',
+    grill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h18M6 9c1 1.5-1 3 0 4.5M12 9c1 1.5-1 3 0 4.5M18 9c1 1.5-1 3 0 4.5M3 19h18"/></svg>',
+    updown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h18M3 20h18"/><path d="M8 8v8M16 8v8" stroke-dasharray="2 2.2"/></svg>',
+    bottom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 16h12"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
+    shirt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a3 3 0 0 1-6 0z"/></svg>',
+    hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V5a1.5 1.5 0 0 1 3 0v5M10 10V3.5a1.5 1.5 0 0 1 3 0V10M13 10V5a1.5 1.5 0 0 1 3 0v6M16 9a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1a7 7 0 0 1-5-2.5L3.5 15a1.6 1.6 0 0 1 2.4-2.1L7 14"/></svg>',
+  };
+  DI.remote = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M10 6h4M12 18h.01"/><circle cx="12" cy="12" r="2"/></svg>';
+  DI.history = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg>';
+  const ovenIcon = (code) => {
+    const s = String(code || "").toLowerCase();
+    if (s.includes("grill")) return DI.grill;
+    if (s.includes("defrost")) return DI.snow;
+    if (s.includes("warm")) return DI.hand;
+    if (s.includes("sousvide")) return DI.drop;
+    if (s.includes("conventional")) return DI.updown;
+    if (s.includes("bottom") && !s.includes("convection")) return DI.bottom;
+    return DI.fan;
+  };
+  const DCSS = `
+:host{--a-inv:#16181d}
+.list[data-scheme="light"]{--a-inv:#fff}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--a-line);background:var(--a-panel);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--gh-fg);font-size:13.5px;font-weight:600;font-family:inherit;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--gh-fg);color:var(--a-inv);border-color:var(--gh-fg)}
+.tabs .dot{width:7px;height:7px;border-radius:50%;background:var(--c,var(--gh-mut))}
+.tabs button[aria-selected="true"] .dot{box-shadow:0 0 0 2px var(--a-inv)}
+.tabs .dot.alert{background:var(--a-red)}
+.dc{position:relative;background:var(--a-panel);border:1px solid var(--a-line);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border-radius:28px;padding:20px 14px 16px;display:flex;flex-direction:column;gap:14px}
+.dc.alert{border-color:var(--a-red);box-shadow:0 0 0 1px var(--a-red)}
+.dh{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:0 38px}
+.dh h2{margin:0;font-size:21px;font-weight:700;letter-spacing:-.01em}
+.dh p{margin:0;font-size:14.5px;color:var(--gh-mut);text-wrap:balance}
+.dh p.alert{color:var(--a-red);font-weight:600}
+.dh .pb{width:70%;height:5px;border-radius:3px;background:var(--a-track);overflow:hidden;margin-top:6px}
+.dh .pb i{display:block;height:100%;border-radius:3px;background:var(--c);transition:width .6s ease}
+.gear{position:absolute;top:16px;right:14px;width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--gh-mut);cursor:pointer;display:grid;place-items:center}
+.gear svg{width:23px;height:23px}
+.stats{display:flex;justify-content:center;gap:6px 14px;flex-wrap:wrap}
+.stats div{display:flex;align-items:center;gap:6px;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats svg{width:21px;height:21px;color:var(--c);flex:none}
+.stats small{font-size:12px;color:var(--gh-mut);margin-left:-2px}
+.pill{align-self:center;display:flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:19px;border:1px solid var(--a-line);background:var(--a-panel);color:var(--gh-mut);font-size:15px;font-weight:500;font-family:inherit;cursor:pointer;max-width:100%}
+.pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill svg{width:18px;height:18px;flex:none}
+.pill.static{cursor:default}
+.pill[aria-expanded="true"] svg:last-child{transform:rotate(180deg)}
+.pillseg{align-self:center;display:flex;gap:3px;padding:3px;border-radius:19px;background:var(--a-chip)}
+.pillseg button{height:32px;padding:0 14px;border-radius:16px;border:0;background:none;color:var(--gh-mut);font-size:13.5px;font-weight:600;font-family:inherit;cursor:pointer}
+.pillseg button[aria-pressed="true"]{background:var(--a-panel);color:var(--gh-fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.stage{background:color-mix(in srgb,var(--gh-fg) 4%,transparent);border:1px solid var(--a-line);border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec>h3{margin:0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--gh-mut);font-weight:600}
+.dl{background:color-mix(in srgb,var(--gh-fg) 4%,transparent);border:1px solid var(--a-line);border-radius:18px;display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:30px;font-size:14px}
+.li+.li{border-top:1px solid var(--a-track)}
+.li .k{flex:1;min-width:0}
+.li .k small{display:block;font-size:12px;color:var(--gh-mut);margin-top:1px}
+.li .val{color:var(--gh-mut);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.li .val.ok{color:var(--gh-ok)}
+.li .val.bad{color:var(--a-red)}
+.li .lico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--gh-blue)) 15%,transparent);color:var(--c,var(--gh-blue));flex:none}
+.li .lico svg{width:18px;height:18px}
+.li .seg2{flex:0 0 132px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.grid4.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid4.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.zrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.zrow button{min-height:38px;padding:5px 6px;border-radius:14px;border:0;background:var(--a-chip);color:var(--gh-fg);font-size:12.5px;font-weight:600;line-height:1.2;font-family:inherit;cursor:pointer;text-align:center}
+.zrow button[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.zrow button:disabled{opacity:.45;cursor:default}
+.og{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;--oven-w:min(160px,40vw)}
+.og glass-appliance-art{grid-column:1;grid-row:1 / 3;align-self:start}
+.og .fbox{justify-content:center}
+.og .fbox.m{grid-column:2;grid-row:1}
+.og .fbox.t{grid-column:2;grid-row:2}
+.og .fbox.l{grid-column:1;grid-row:3}
+.og .fbox.tm{grid-column:2;grid-row:3}
+.og .fbox b.sm{font-size:15px;font-weight:600;line-height:1.6}
+.og .fbox .nt{font-size:11.5px;color:var(--gh-mut);text-align:center}
+.msel{width:100%;display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:4px 6px;border-radius:10px;border:0;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);font-size:13px;font-weight:600;line-height:1.15;font-family:inherit;cursor:pointer;text-align:center}
+.msel svg{width:18px;height:18px;flex:none}
+.msel svg:last-child{width:14px;height:14px;transition:transform .2s}
+.msel[aria-expanded="true"] svg:last-child{transform:rotate(180deg)}
+.msel:disabled{opacity:.4;cursor:default}
+.bigact{height:44px;border-radius:14px;border:0;font-size:15px;font-weight:700;font-family:inherit;color:#fff;cursor:pointer}
+.bigact.go{background:var(--gh-ok)}
+.bigact.stop{background:var(--a-red)}
+.bigact:disabled{opacity:.4;cursor:default}
+.hicons{position:absolute;top:18px;left:18px;display:flex;gap:8px}
+.hicons span{display:flex;color:var(--c)}
+.hicons svg{width:22px;height:22px}
+.fx{display:flex;gap:12px;justify-content:center;align-items:stretch}
+.fx glass-appliance-art{flex:none;align-self:flex-start}
+.fside{flex:1;min-width:0;max-width:150px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.fbox{background:var(--a-chip);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.fbox small{font-size:12px;color:var(--gh-mut);font-weight:600}
+.fbox b{font-size:24px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.fbox b.pend{color:var(--c)}
+.fbox .pm{display:flex;gap:6px;width:100%;margin-top:2px}
+.fbox .pm button{flex:1;height:30px;border-radius:10px;border:0;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);font-size:17px;font-weight:600;font-family:inherit;cursor:pointer}
+.fbox button:disabled{opacity:.35;cursor:default}
+/* tante modalità: due righe che scorrono insieme, la quarta colonna a metà fa capire che si scorre */
+.grid4.hs{grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:calc((100% - 18px) / 3.5);overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.grid4.hs::-webkit-scrollbar{display:none}
+.grid4.hs button{scroll-snap-align:start}
+.grid4 button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 8px;border-radius:14px;border:0;background:var(--a-chip);color:var(--gh-fg);font-size:11px;font-weight:600;font-family:inherit;cursor:pointer;min-width:0}
+.grid4 button svg{width:22px;height:22px}
+.grid4 button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:0 3px}
+.grid4 button[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c)}
+.grid4 button.ice[aria-pressed="true"]{--c:var(--gh-ice)}
+.grid4 button.hol[aria-pressed="true"]{--c:var(--gh-ok)}
+.sub{font-size:12px;color:var(--gh-mut);font-weight:600;margin:2px 2px -2px}
+.wrapchips{display:flex;flex-wrap:wrap;gap:6px}
+.wrapchips button{height:32px;padding:0 11px;border-radius:16px;border:0;background:var(--a-chip);color:var(--gh-fg);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap}
+.wrapchips button[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.warnrow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--gh-heat);font-weight:600;padding:0 4px;line-height:1.3}
+.warnrow.red{color:var(--a-red)}
+.warnrow svg{width:18px;height:18px;flex:none}
+.note{font-size:12px;color:var(--gh-mut);line-height:1.35;text-align:center}
+.spark{display:flex;align-items:flex-end;gap:3px;height:44px;padding:0 2px}
+.spark i{flex:1;background:color-mix(in srgb,var(--c) 55%,transparent);border-radius:3px 3px 0 0;min-height:2px}
+.spark i.now{background:var(--c)}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--gh-mut);padding:0 2px}
+.dc.noremote button:disabled{opacity:.38;filter:grayscale(1);pointer-events:none}
+.dc.noremote button:disabled[aria-pressed="true"]{opacity:.75;filter:none;background:none!important;box-shadow:inset 0 0 0 1.5px var(--gh-mut);color:var(--gh-fg)!important}
+.dc.noremote .step output{opacity:.45}
+/* frigo */
+.fr{display:grid;gap:6px;width:min(100%,250px);align-self:center}
+.fr .cmp{position:relative;border-radius:16px;border:2px solid color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent);display:grid;grid-template-columns:1fr 1fr;min-height:120px;overflow:hidden}
+.fr .cmp.fz{grid-template-columns:1fr;min-height:92px}
+.fr .dr{display:flex;flex-direction:column;justify-content:space-between;padding:9px 10px}
+.fr .dr+.dr{border-left:2px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.fr .dr+.dr small{text-align:right}
+.fr .dr.open{background:color-mix(in srgb,var(--a-red) 12%,transparent)}
+.fr .dr small{font-size:11px;font-weight:600;color:var(--gh-mut)}
+.fr .dr.open small{color:var(--a-red)}
+.fr .big2{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.fr .big2 b{font-size:40px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.fr .big2 span{font-size:12px;color:var(--gh-mut);margin-top:3px}
+.steps2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.st2{background:var(--a-chip);border-radius:14px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.st2 div{text-align:center;min-width:0}
+.st2 small{font-size:12px;color:var(--gh-mut);font-weight:600;display:block}
+.st2 b{font-size:16px;font-variant-numeric:tabular-nums}
+.st2 b.pend{color:var(--c)}
+.st2 button{width:34px;height:32px;border-radius:10px;border:0;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);font-size:17px;font-weight:600;font-family:inherit;cursor:pointer;flex:none}
+/* lavatrice */
+.drum{position:relative;width:200px;height:200px;align-self:center}
+.drum svg.r{position:absolute;inset:0;transform:rotate(-90deg)}
+.drum .in{position:absolute;inset:22px;border-radius:50%;background:color-mix(in srgb,var(--c) 10%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:0 10px}
+.drum .in b{font-size:44px;font-weight:300;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.drum .in b.w{font-size:28px;font-weight:500}
+.drum .in span{font-size:13px;color:var(--gh-mut)}
+.drum .in em{font-style:normal;font-size:13px;font-weight:600;color:var(--c)}
+/* forno */
+.ov{align-self:center;width:min(100%,280px);border-radius:20px;border:2px solid var(--a-track);padding:10px;display:flex;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--gh-fg) 4%,transparent)}
+.ov .ctrl{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--gh-mut);font-weight:600;padding:0 4px}
+.ov .win{border-radius:14px;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:color-mix(in srgb,var(--gh-fg) 10%,transparent);position:relative;overflow:hidden;text-align:center;padding:4px 8px}
+.ov .win.on{background:radial-gradient(80% 90% at 50% 100%,color-mix(in srgb,var(--gh-heat) 55%,transparent),color-mix(in srgb,var(--gh-heat) 14%,transparent))}
+.ov .win.tall{min-height:150px}
+.ov .win b{font-size:34px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.ov .win span{font-size:12.5px;color:var(--gh-mut);font-weight:600}
+.ov .win.on span{color:var(--gh-fg)}
+.ov .win small{position:absolute;top:6px;left:9px;font-size:10.5px;color:var(--gh-mut);font-weight:600}
+.robotwrap[hidden]{display:none}
+`;
+
+  /* ---------- disegni di forno e frigo (vista dettaglio) ----------
+     Acciaio spazzolato e vetro nero, angoli quasi vivi. Il disegno vive in un elemento a parte con il CSS isolato:
+     la card lo ricrea a ogni aggiornamento, quindi l'elemento parte dallo stato precedente e al fotogramma dopo passa
+     al nuovo, così sportello, porte e cassetto si aprono e si chiudono con l'animazione.
+     Stati sul contenitore: forno on/done/lit/open/alarm/dual + ht/hb (resistenze sopra/sotto), fan (ventola), zu/zl (calore nei vani);
+     frigo lit/awake/sc/sf/hol + oL/oR/oZ (porte e cassetto aperti), lL/lR/lZ (aperti da troppo). */
+  const ART_CSS = `
+:host{display:block;align-self:center;--s1:#e4e6e9;--s2:#b4b8be;--s3:#8d9198;--red:var(--a-red,#e53935);filter:drop-shadow(0 14px 18px rgba(0,0,0,.22))}
+:host([dark]){--s1:#c3c6cb;--s2:#8f939a;--s3:#6c7077}
+*{box-sizing:border-box}
+.steel{background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px),linear-gradient(100deg,var(--s2) 0%,var(--s1) 38%,var(--s2) 62%,var(--s3) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 1px 0 0 rgba(255,255,255,.25),inset -1px 0 0 rgba(0,0,0,.25),inset 0 -1.5px 0 rgba(0,0,0,.3)}
+/* forno */
+.oa{--w:var(--oven-w,min(190px,52vw));width:var(--w);perspective:900px;font-family:inherit}
+.band{height:calc(var(--w)*.22);border-radius:4px 4px 2px 2px;padding:calc(var(--w)*.035) calc(var(--w)*.04);background:repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 1px,transparent 1px 3px),linear-gradient(180deg,#f1f2f4,var(--s1) 40%,var(--s2));box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.15)}
+.panel{height:100%;border-radius:2px;background:linear-gradient(180deg,#1a1c20,#08090b);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.panel::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.10) 0 30%,transparent 30.5%);pointer-events:none}
+.keys{display:grid;grid-template-columns:repeat(6,4px);gap:4px;opacity:.28;transition:opacity .4s;flex:none}
+.keys.r{grid-template-columns:repeat(4,4px)}
+.keys i{width:4px;height:4px;border-radius:1px;border:1px solid #cfd3da}
+.on .keys{opacity:.55}
+.disp{font-weight:600;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#5b5f66;text-align:center;transition:color .4s;white-space:nowrap;overflow:hidden;min-width:0}
+.disp small{display:block;font-size:6.5px;font-weight:600;letter-spacing:.06em;margin-top:3px;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+.on .disp{color:#ffb070;text-shadow:0 0 8px rgba(255,140,60,.55)}
+.done .disp{color:#7fd27a;text-shadow:0 0 8px rgba(90,200,90,.45)}
+.disp .two{display:flex;gap:8px}
+.disp .two .off{opacity:.4}
+.body{position:relative;height:calc(var(--w)*.86);margin-top:3px;transform-style:preserve-3d}
+.cav{position:absolute;inset:calc(var(--w)*.05) calc(var(--w)*.05) calc(var(--w)*.04);border-radius:2px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#3a3631,#1c1a18 70%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 10px 24px rgba(0,0,0,.6)}
+.back{position:absolute;inset:16% 18%;border-radius:2px;background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.rack{position:absolute;left:6%;right:6%;height:2px;border-radius:1px;background:linear-gradient(90deg,#55524d,#8a857e,#55524d);opacity:.7}
+.fanw{position:absolute;left:50%;top:44%;width:24%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.18) 0 14deg,transparent 14deg 60deg);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08);opacity:.6}
+.fan .fanw{animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.dual .fanw{display:none}
+.el{position:absolute;left:8%;right:8%;height:3px;border-radius:2px;background:#4a4440;transition:background .6s,box-shadow .6s}
+.el.t{top:5%}.el.b{bottom:4%}
+.ht .el.t,.hb .el.b{background:#ff7a2e;box-shadow:0 0 10px 2px rgba(255,110,40,.75)}
+.zone{position:absolute;left:0;right:0;opacity:0;transition:opacity .8s}
+.zone.u{top:0;height:100%;background:radial-gradient(ellipse at 50% 0%,rgba(255,120,40,.4),transparent 70%),radial-gradient(ellipse at 50% 100%,rgba(255,120,40,.3),transparent 60%)}
+.zone.l{bottom:0;height:50%;background:radial-gradient(ellipse at 50% 100%,rgba(255,120,40,.45),transparent 70%)}
+.dual .zone.u{height:50%;background:radial-gradient(ellipse at 50% 0%,rgba(255,120,40,.45),transparent 70%)}
+.zu .zone.u,.zl .zone.l{opacity:1}
+.lamp{position:absolute;inset:0;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at 85% 8%,rgba(255,236,190,.95),rgba(255,214,150,.55) 30%,rgba(255,200,130,.25) 60%,rgba(255,200,130,.12))}
+.lit .lamp{opacity:1}
+.lit .cav{background:radial-gradient(ellipse at 50% 45%,#6b5f50,#3a332b 75%)}
+.divider{position:absolute;left:0;right:0;top:50%;height:5px;transform:translateY(-50%);background:linear-gradient(180deg,#9aa0a7,#5d6268);box-shadow:0 2px 4px rgba(0,0,0,.5);display:none}
+.dual .divider{display:block}
+.odoor{position:absolute;inset:0;border-radius:2px 2px 3px 3px;box-shadow:0 6px 10px -4px rgba(0,0,0,.55),0 1px 0 rgba(0,0,0,.4);transform-origin:50% 100%;transition:transform .9s cubic-bezier(.3,.9,.3,1);transform-style:preserve-3d}
+.glass{position:absolute;inset:0;border-radius:inherit;background:rgba(8,9,11,.86);transition:background .5s;overflow:hidden;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28),inset 1px 0 0 rgba(255,255,255,.10),inset -1px 0 0 rgba(0,0,0,.6),inset 0 -2px 0 rgba(0,0,0,.7),inset 0 0 0 3px rgba(0,0,0,.35)}
+.on .glass{background:rgba(8,9,11,.62)}
+.lit .glass{background:rgba(8,9,11,.48)}
+.lit.on .glass{background:rgba(8,9,11,.42)}
+.glass::before{content:"";position:absolute;inset:0;background:linear-gradient(118deg,rgba(255,255,255,.16) 0 22%,rgba(255,255,255,.03) 22.5% 48%,transparent 48.5%)}
+.glass::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 35%,rgba(0,0,0,.25))}
+.win{position:absolute;inset:calc(var(--w)*.05) calc(var(--w)*.05) calc(var(--w)*.04);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+/* scritta fuori dal vetro e appena davanti (come la maniglia): dentro il vetro Safari la perdeva */
+.ologo{position:absolute;transform:translateZ(1px);bottom:7%;left:0;right:0;text-align:center;font-size:7px;font-weight:700;line-height:1;letter-spacing:.22em;color:rgba(255,255,255,.42)}
+.handle{position:absolute;left:5%;right:5%;top:calc(var(--w)*.03);height:calc(var(--w)*.036);border-radius:1.5px;transform:translateZ(6px);background:linear-gradient(180deg,#fafbfc,var(--s1) 50%,var(--s2));box-shadow:0 4px 5px rgba(0,0,0,.55),0 1px 1px rgba(0,0,0,.6),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.25)}
+.oedge{position:absolute;left:0;right:0;top:0;height:9px;transform-origin:50% 0;transform:rotateX(90deg);background:linear-gradient(180deg,#8e9298,#45484d);border-radius:1px}
+.open .odoor{transform:rotateX(-72deg)}
+.open .glass{background:rgba(20,22,26,.95)}
+.alarm .glass{box-shadow:inset 0 0 0 2px var(--red),0 0 18px rgba(229,57,53,.45)}
+.kick{height:calc(var(--w)*.07);margin-top:3px;border-radius:1px 1px 3px 3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,transparent 1px 3px),linear-gradient(180deg,var(--s1),var(--s2))}
+/* frigo */
+.fa{--w:min(150px,42vw);width:var(--w);perspective:700px}
+.top{position:relative;height:calc(var(--w)*1.26);transform-style:preserve-3d}
+.cab{position:absolute;inset:0;border-radius:2px;overflow:hidden;padding:4px;background:linear-gradient(100deg,var(--s3),var(--s2) 50%,var(--s3))}
+.box{position:relative;width:100%;height:100%;border-radius:2px;overflow:hidden;background:#2a2d31;box-shadow:inset 0 0 0 2px #55595f,inset 0 0 0 3px #2b2e32}
+.w{position:absolute;inset:0}
+.wl{clip-path:polygon(0 0,16% 10%,16% 90%,0 100%);background:linear-gradient(90deg,#1f2226,#2e3237)}
+.wr{clip-path:polygon(100% 0,84% 10%,84% 90%,100% 100%);background:linear-gradient(270deg,#1f2226,#2e3237)}
+.wt{clip-path:polygon(0 0,100% 0,84% 10%,16% 10%);background:#24272b}
+.wb{clip-path:polygon(16% 90%,84% 90%,100% 100%,0 100%);background:#1b1d20}
+.bk{position:absolute;left:16%;right:16%;top:10%;bottom:10%;background:#33373c}
+.sh{background:rgba(255,255,255,.14)}
+.sh.a{clip-path:polygon(16% 34%,84% 34%,100% 38%,0 38%)}
+.sh.b{clip-path:polygon(16% 60%,84% 60%,100% 65%,0 65%)}
+.item{position:absolute;border-radius:1.5px}
+.light{position:absolute;inset:0;opacity:0;transition:opacity .4s}
+.light .wl{background:linear-gradient(90deg,#c9d6e3,#eef4fa)}
+.light .wr{background:linear-gradient(270deg,#c9d6e3,#eef4fa)}
+.light .wt{background:linear-gradient(180deg,#ffffff,#f4f8fc)}
+.light .wb{background:linear-gradient(180deg,#d6e1ec,#b9c8d7)}
+.light .bk{background:radial-gradient(ellipse at 50% 0%,#ffffff,#e4eef8 70%)}
+.light .sh{background:linear-gradient(180deg,rgba(150,185,215,.75),rgba(205,225,240,.9))}
+.lit .light{opacity:1}
+.fdoor{position:absolute;top:0;bottom:0;width:calc(50% - .5px);border-radius:2px;transition:transform .8s cubic-bezier(.3,.9,.3,1);transform-style:preserve-3d;box-shadow:0 4px 8px -4px rgba(0,0,0,.45)}
+.fdoor.l{left:0;transform-origin:0 50%}
+.fdoor.r{right:0;transform-origin:100% 50%}
+.oL .fdoor.l{transform:rotateY(-68deg)}
+.oR .fdoor.r{transform:rotateY(68deg)}
+/* niente backface-visibility sul davanti: Safari (iPhone) in 3D lo nascondeva anche a porta chiusa */
+.face{position:absolute;inset:0;border-radius:inherit;transform:translateZ(.5px)}
+.lL .fdoor.l .face,.lR .fdoor.r .face{box-shadow:inset 0 0 0 2px var(--red)}
+.fdoor.l .face::after,.fdoor.r .face::after{content:"";position:absolute;top:22%;height:30%;width:2px;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.15));border-radius:1px}
+.fdoor.l .face::after{right:3px}.fdoor.r .face::after{left:3px}
+.liner{position:absolute;inset:0;border-radius:2px;transform:translateZ(-7px) rotateY(180deg);backface-visibility:hidden;background:linear-gradient(180deg,#eef2f6,#d7dee6);box-shadow:inset 0 0 0 3px #9aa1a9}
+.liner i{position:absolute;left:12%;right:12%;height:7%;border-radius:1px;background:linear-gradient(180deg,rgba(160,190,215,.35),rgba(160,190,215,.7));box-shadow:inset 0 -1.5px 0 rgba(90,120,150,.5)}
+.liner i:nth-child(1){top:14%}.liner i:nth-child(2){top:40%}.liner i:nth-child(3){top:66%}
+.ed{position:absolute;top:0;bottom:0;width:7px;background:linear-gradient(90deg,#6d7177,#3c3f44)}
+.fdoor.l .ed{right:0;transform-origin:100% 50%;transform:rotateY(-90deg)}
+.fdoor.r .ed{left:0;transform-origin:0 50%;transform:rotateY(90deg)}
+.fdisp{position:absolute;left:12%;top:13%;width:13%;height:17%;border-radius:1.5px;background:linear-gradient(180deg,#d7dade,#b7bbc1);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;transition:background .4s}
+.fdisp b{font-size:7px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:rgba(40,44,50,.35);transition:color .4s,text-shadow .4s;white-space:nowrap}
+.awake .fdisp{background:linear-gradient(180deg,#1b1e22,#0e1013)}
+.awake .fdisp b{color:#9fd3ff;text-shadow:0 0 5px rgba(120,190,255,.8)}
+.awake .fdisp b.ice{color:#b9c4ff;text-shadow:0 0 5px rgba(140,150,255,.85)}
+.fdisp i{width:4px;height:4px;border-radius:50%;background:transparent;transition:background .3s}
+.awake.sc .fdisp i.sc{background:#9fd3ff;box-shadow:0 0 4px #9fd3ff}
+.awake.sf .fdisp i.sf{background:#b9c4ff;box-shadow:0 0 4px #b9c4ff}
+.awake.hol .fdisp i.hol{background:#7fd27a;box-shadow:0 0 4px #7fd27a}
+.dsp{position:absolute;left:38%;top:47%;width:36%;height:20%;border-radius:1.5px;background:linear-gradient(180deg,#1d1f23,#0b0c0e);box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 .5px rgba(255,255,255,.15)}
+.dsp::after{content:"";position:absolute;left:38%;width:24%;top:30%;height:30%;border-radius:1px;background:#2a2d31}
+.flogo{position:absolute;right:9%;top:6%;font-size:6px;font-weight:700;line-height:1;color:rgba(30,34,40,.55);letter-spacing:.02em}
+.gap{height:calc(var(--w)*.05);background:linear-gradient(180deg,#2a2c30,#46494e)}
+.drw{position:relative;height:calc(var(--w)*.27);transform-style:preserve-3d}
+.drw + .gap{height:calc(var(--w)*.035)}
+.inner{position:absolute;inset:0;background:linear-gradient(180deg,#2c3035,#1a1c1f);overflow:hidden}
+.inner::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .4s;background:linear-gradient(180deg,#f3f8ff,#cfdff0)}
+.oZ .drw.a .inner::after{opacity:1}
+.front{position:absolute;inset:0;border-radius:1.5px;transform-origin:50% 100%;transition:transform .7s cubic-bezier(.3,.9,.3,1);box-shadow:0 4px 6px -3px rgba(0,0,0,.5)}
+.front::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(180deg,#f7f8f9,#c9ccd1);border-radius:1.5px 1.5px 0 0}
+.oZ .drw.a .front{transform:rotateX(-32deg)}
+.sf .front{box-shadow:inset 0 0 12px rgba(150,170,255,.55),0 4px 6px -3px rgba(0,0,0,.5)}
+.lZ .drw.a .front{box-shadow:inset 0 0 0 2px var(--red),0 4px 6px -3px rgba(0,0,0,.5)}
+.sc .fdoor .face{box-shadow:inset 0 -14px 18px -10px rgba(120,190,255,.45)}
+.feet{height:4px;margin:0 8%;display:flex;justify-content:space-between}
+.feet i{width:6px;height:4px;background:#55585d;border-radius:0 0 1px 1px}
+@media (prefers-reduced-motion: reduce){.odoor,.fdoor,.front{transition:none}.fan .fanw{animation:none}}
+`;
+  /* quali parti scaldano per ogni modalità del forno */
+  const ovenHeat = (code) => {
+    const s = String(code || "").toLowerCase();
+    return {
+      fan: s.includes("convection") || s.includes("fan") || s.includes("sousvide") || s.includes("defrost"),
+      top: s.includes("grill") || s.includes("conventional") || s.includes("top heat"),
+      bot: s.includes("conventional") || s.includes("bottom") || s.includes("warm"),
+    };
+  };
+  /* ultimo stato disegnato per ogni apparecchio: il nuovo elemento parte da lì e anima il passaggio */
+  const ART_PREV = {};
+  class GlassApplianceArt extends HTMLElement {
+    connectedCallback() {
+      const kind = this.getAttribute("kind"), cls = this.getAttribute("cls") || "";
+      if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+      const html = (this.querySelector("template")?.innerHTML) || "";
+      const prev = ART_PREV[kind];
+      this.shadowRoot.innerHTML = `<style>${ART_CSS}</style><div class="${kind === "oven" ? "oa" : "fa"} ${prev ?? cls}">${html}</div>`;
+      ART_PREV[kind] = cls;
+      if (prev != null && prev !== cls) {
+        /* si forza il calcolo dello stile vecchio, poi si mette il nuovo: parte la transizione (niente fotogrammi da aspettare) */
+        const root = this.shadowRoot.lastElementChild;
+        void root.offsetWidth;
+        root.className = `${kind === "oven" ? "oa" : "fa"} ${cls}`;
+      }
+    }
+  }
+  if (!customElements.get("glass-appliance-art")) customElements.define("glass-appliance-art", GlassApplianceArt);
+  const artEl = (kind, cls, inner, dark) => `<glass-appliance-art kind="${kind}" cls="${esc(cls)}"${dark ? " dark" : ""} aria-hidden="true"><template>${inner}</template></glass-appliance-art>`;
+  /* o: { on, done, lit, open, late, dual, up:{on,mode}, lo:{on,mode}, disp (html), brand, dark } */
+  const ovenArt = (o) => {
+    const hu = o.up?.on ? ovenHeat(o.up.mode) : {};
+    const cls = [o.on && "on", o.done && "done", o.lit && "lit", o.open && "open", o.late && "alarm", o.dual && "dual",
+      (o.dual ? o.up?.on : hu.top) && "ht", (o.dual ? o.lo?.on : hu.bot) && "hb", !o.dual && hu.fan && "fan", o.up?.on && "zu", o.dual && o.lo?.on && "zl"].filter(Boolean).join(" ");
+    const k = (n) => "<i></i>".repeat(n);
+    return artEl("oven", cls, `<div class="band"><div class="panel"><div class="keys">${k(12)}</div><div class="disp">${o.disp}</div><div class="keys r">${k(8)}</div></div></div>
+      <div class="body"><div class="cav"><div class="back"></div><div class="fanw"></div><div class="el t"></div>
+        <div class="rack" style="top:30%"></div><div class="rack" style="top:62%"></div><div class="rack" style="top:80%"></div><div class="el b"></div>
+        <div class="zone u"></div><div class="zone l"></div><div class="divider"></div><div class="lamp"></div></div>
+        <div class="odoor"><div class="glass"><div class="win"></div></div>${o.brand ? `<div class="ologo">${esc(o.brand)}</div>` : ""}<div class="handle"></div><div class="oedge"></div></div></div>
+      <div class="kick"></div>`, o.dark);
+  };
+  /* o: { doorL, doorR, drawer: {open,late}, t1, t2, sc, sf, hol, brand, dispenser, dark } */
+  const fridgeArt = (o) => {
+    const L = o.doorL || {}, R = o.doorR || {}, Z = o.drawer || {};
+    const cls = [(L.open || R.open) && "lit", (L.open || R.open || Z.open || o.sc || o.sf || o.hol) && "awake", o.sc && "sc", o.sf && "sf", o.hol && "hol",
+      L.open && "oL", R.open && "oR", Z.open && "oZ", L.late && "lL", R.late && "lR", Z.late && "lZ"].filter(Boolean).join(" ");
+    const liner = '<div class="liner"><i></i><i></i><i></i></div><div class="ed"></div>';
+    const walls = '<div class="w wl"></div><div class="w wr"></div><div class="w wt"></div><div class="w wb"></div><div class="bk"></div>';
+    const it = (l, t, w, hh, bg) => `<div class="item" style="left:${l}%;top:${t}%;width:${w}%;height:${hh}%;background:${bg}"></div>`;
+    return artEl("fridge", cls, `<div class="top"><div class="cab"><div class="box">${walls}<div class="w sh a"></div><div class="w sh b"></div>
+      <div class="light">${walls}${it(22, 22, 9, 13, "#e9b44c")}${it(34, 26, 16, 9, "#f7f7f7")}${it(60, 24, 8, 11, "#d8574a")}<div class="w sh a"></div>${it(24, 50, 20, 11, "#8cc26b")}${it(58, 48, 14, 13, "#f0d37a")}<div class="w sh b"></div>${it(30, 76, 30, 12, "#cfe6c4")}</div></div></div>
+      <div class="fdoor l"><div class="face steel"></div>${liner}</div>
+      <div class="fdoor r"><div class="face steel">${o.brand ? `<div class="flogo">${esc(o.brand)}</div>` : ""}<div class="fdisp"><b>${esc(o.t1)}</b><b class="ice">${esc(o.t2)}</b><i class="sc"></i><i class="sf"></i><i class="hol"></i></div>${o.dispenser ? '<div class="dsp"></div>' : ""}</div>${liner}</div></div>
+      <div class="gap"></div><div class="drw a"><div class="inner"></div><div class="front steel"></div></div>
+      <div class="gap"></div><div class="drw"><div class="inner"></div><div class="front steel"></div></div><div class="feet"><i></i><i></i></div>`, o.dark);
+  };
+
+  class GlassApplianceDetailCard extends GlassAppliancesCard {
+    setConfig(config) {
+      if (this._tab == null) {
+        try { this._tab = localStorage.getItem("glass-appliance-detail:tab") || ""; } catch (_e) { this._tab = ""; }
+      }
+      this._fopen = true; this._wopen = true; this._ropen = true; this._open = true;
+      super.setConfig(config);
+      /* la card del robot (Dreame) si crea una volta sola e resta viva: la mappa non si ricarica a ogni cambio */
+      const rc = this._config.robot_card;
+      if (rc && JSON.stringify(rc) !== this._rcJson) {
+        this._rcJson = JSON.stringify(rc);
+        this._rEl = null;
+        (async () => {
+          try {
+            const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null;
+            const el = helpers ? await helpers.createCardElement(rc) : null;
+            if (!el) return;
+            this._rEl = el;
+            if (this._hass) el.hass = this._hass;
+            this._sig = ""; this._render();
+          } catch (_e) { /* niente card del robot */ }
+        })();
+      }
+    }
+    set hass(h) { this._hass = h; if (this._rEl) this._rEl.hass = h; this._render(); }
+    getCardSize() { return 12; }
+    _tabs() {
+      const c = this._config, out = [];
+      if (hasFridge(c)) out.push("fridge");
+      if (hasWasher(c)) out.push("washer");
+      if (hasRobot(c) || c.robot_card) out.push("robot");
+      if (hasOven(c)) out.push("oven");
+      return out;
+    }
+    /* storico di HA (aperture del frigo, ultimo lavaggio): letto quando serve, al massimo ogni 10 minuti */
+    _hist(key, ids, hours) {
+      const H = (this._histC = this._histC || {}), e = H[key], h = this._hass;
+      if (e && (e.loading || Date.now() - e.t < 600000)) return e.data;
+      const list = ids.filter((id) => id && h.states[id]);
+      if (!list.length || !h.callWS) return null;
+      H[key] = { loading: true, t: Date.now(), data: e?.data };
+      h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - hours * 3600000).toISOString(), entity_ids: list, minimal_response: true, no_attributes: true, significant_changes_only: false })
+        .then((r) => { H[key] = { t: Date.now(), data: r || {} }; })
+        .catch(() => { H[key] = { t: Date.now(), data: e?.data || null }; })
+        .finally(() => { this._sig = ""; this._render(); });
+      return e?.data || null;
+    }
+    _when(t) {
+      const h = this._hass, D = dstr(h), lang = h.locale?.language || h.language || "it";
+      const d = new Date(t), now = new Date();
+      const hm = d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((day(now) - day(d)) / 86400000);
+      if (diff <= 0) return D.at(hm);
+      if (diff === 1) return D.yesterday(hm);
+      return `${d.toLocaleDateString(lang, { weekday: "short" })} ${hm}`;
+    }
+    _render() {
+      const h = this._hass, c = this._config;
+      if (!h || !c || !this.shadowRoot) return;
+      const now = Date.now();
+      this._prepPend(h, c, now);
+      const tabs = this._tabs();
+      if (!tabs.includes(this._tab)) this._tab = tabs.includes(c.default_tab) ? c.default_tab : tabs[0];
+      const tab = this._tab;
+      const fids = hasFridge(c) ? { ...fridgeIds(c), ...extraIds(c.fridge_prefix, c.fridge_entities, FRIDGE_EXTRA) } : {};
+      const wids = hasWasher(c) ? { ...washerIds(c), ...extraIds(c.washer_prefix, c.washer_entities, WASHER_EXTRA) } : {};
+      const oids = hasOven(c) ? { ...ovenIds(c, false), sound: c.oven_prefix ? `switch.${c.oven_prefix}_suono` : "" } : {};
+      const lids = hasOven(c) ? ovenIds(c, true) : {};
+      const rids = hasRobot(c) ? robotIds(c) : {};
+      /* il robot si aggiorna da solo dentro la sua card: qui basta il pallino della pillola */
+      const watch = tab === "fridge" ? Object.values(fids) : tab === "washer" ? Object.values(wids) : tab === "oven" ? [...Object.values(oids), ...Object.values(lids)] : [];
+      const dots = [fids.door_a, fids.door_b, fids.door_f, fids.auto, fids.freeze, wids.state, wids.phase, oids.job, oids.machine, lids.job, rids.vac].map((id) => h.states[id]?.state).join();
+      const sig = (h.themes?.darkMode ? "d" : "l") + tab + this._cav + !!this._wmore + !!this._pick + !!this._rEl + ["oven", "fridge", "robot", "washer"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + (this._werr || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + dots + watch.map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + JSON.stringify(Object.entries(this._histC || {}).map(([k, e]) => [k, e.t, !!e.loading])) + (tab === "robot" && !this._rEl ? JSON.stringify(h.states[rids.vac]?.attributes || {}).length : "");
+      if (sig === this._sig) return;
+      this._sig = sig;
+      const f = hasFridge(c) ? fridgeModel(h, c, now, this._pend) : null;
+      const w = hasWasher(c) ? washerModel(h, c, now) : null;
+      const m = hasOven(c) ? ovenModel(h, c, now) : null;
+      const rm = this._rmode;
+      const r = hasRobot(c) ? robotModel(h, c, now, rm ? { rgenius: { v: rm.genius }, rdeep: { v: rm.deep }, rgmode: rm.gmode ? { v: rm.gmode } : undefined, rcmode: rm.cmode ? { v: rm.cmode } : undefined } : {}) : null;
+      const scheme = h.themes?.darkMode ? "dark" : "light";
+      const names = { fridge: c.fridge_name || fstr(h).fridge, washer: c.washer_name || wstr(h).washer, robot: c.robot_name || rstr(h).robot, oven: c.oven_name || astr(h).oven };
+      const col = { fridge: f?.color, washer: w?.color, robot: r?.color, oven: m ? (m.alarm ? "#e53935" : m.head.color) : "" };
+      const al = { fridge: f?.alert, washer: w?.alert, robot: r?.alert, oven: m?.alert };
+      const tabsHtml = tabs.length > 1 ? `<div class="tabs" role="tablist">${tabs.map((k) => `<button role="tab" data-dtab="${k}" aria-selected="${k === tab}" style="--c:${col[k] || "var(--gh-mut)"}"><span class="dot${al[k] ? " alert" : ""}"></span>${esc(names[k])}</button>`).join("")}</div>` : "";
+      let body = "";
+      if (tab === "fridge") body = f ? this._dFridge(f, fids) : "";
+      else if (tab === "washer") body = w ? this._dWasher(w, wids) : "";
+      else if (tab === "oven") body = m ? this._dOven(m, oids) : `<div class="dc"><div class="note">${esc(astr(h).unav)}</div></div>`;
+      else if (tab === "robot" && !this._rEl) body = r ? this._robot(r) : `<div class="dc"><div class="note">${esc(dstr(h).robotNote)}</div></div>`;
+      /* struttura fissa: pillole, corpo, posto del robot (che non si ricrea) */
+      let root = this.shadowRoot.querySelector(".list");
+      if (!root || root.dataset.v !== VERSION) {
+        this.shadowRoot.innerHTML = `<style>${ACSS}${RING_CSS}${DCSS}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="list" data-v="${VERSION}"><div class="tabsbox"></div><div class="body" style="display:flex;flex-direction:column;gap:10px"></div><div class="robotwrap"></div></div>`;
+        root = this.shadowRoot.querySelector(".list");
+      }
+      root.dataset.scheme = scheme;
+      root.querySelector(".tabsbox").innerHTML = tabsHtml;
+      root.querySelector(".body").innerHTML = body;
+      const rw = root.querySelector(".robotwrap");
+      rw.hidden = !(tab === "robot" && this._rEl);
+      if (this._rEl && this._rEl.parentNode !== rw) rw.appendChild(this._rEl);
+      root.querySelectorAll("[data-dtab]").forEach((b) => b.addEventListener("click", () => {
+        this._tab = b.dataset.dtab; this._pick = false; this._wmore = false;
+        try { localStorage.setItem("glass-appliance-detail:tab", this._tab); } catch (_e) { /* niente memoria */ }
+        this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: "selection" }));
+        this._sig = ""; this._render();
+      }));
+      root.querySelectorAll("[data-opick]").forEach((b) => b.addEventListener("click", () => { this._opick = !this._opick; this._sig = ""; this._render(); }));
+      root.querySelectorAll("[data-row]").forEach((x) => {
+        const k = x.dataset.row;
+        if (this._scrolls[k]) x.scrollLeft = this._scrolls[k];
+        x.addEventListener("scroll", () => { this._scrolls[k] = x.scrollLeft; }, { passive: true });
+      });
+      root.querySelectorAll("[data-unlock]").forEach((b) => b.addEventListener("click", () => {
+        const k = b.dataset.unlock;
+        if (this._isLocked(k)) this._unlockFor(k);
+        else { this._unlock[k] = 0; clearTimeout(this._unlockT?.[k]); }
+        this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: "light" }));
+        this._sig = ""; this._render();
+      }));
+      root.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: b.dataset.more } }))));
+      root.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { this._pick = !this._pick; this._sig = ""; this._render(); }));
+      root.querySelectorAll("[data-dsw]").forEach((b) => b.addEventListener("click", () => {
+        const id = b.dataset.dsw, want = b.getAttribute("aria-checked") !== "true";
+        this._pend["sw:" + id] = { v: want ? "on" : "off", id, t: null };
+        setTimeout(() => { if (this._pend["sw:" + id]) { delete this._pend["sw:" + id]; this._sig = ""; this._render(); } }, 15000);
+        this._call("switch", want ? "turn_on" : "turn_off", { entity_id: id });
+        this._sig = ""; this._render();
+      }));
+      root.querySelectorAll("[data-dsel]").forEach((b) => b.addEventListener("click", () => {
+        const id = b.dataset.dsel, option = b.dataset.opt;
+        this._pend["sel:" + id] = { v: option, id, t: null };
+        setTimeout(() => { if (this._pend["sel:" + id]?.v === option) { delete this._pend["sel:" + id]; this._sig = ""; this._render(); } }, 10000);
+        this._call("select", "select_option", { entity_id: id, option });
+        this._sig = ""; this._render();
+      }));
+      /* i comandi sono quelli del pop-up: si collegano solo per la scheda aperta */
+      if (tab === "fridge") this._wireFridge(f);
+      if (tab === "washer") this._wireWasher(w);
+      if (tab === "oven") this._wireOven(m);
+      if (tab === "robot" && !this._rEl) this._wireRobot(r);
+      clearTimeout(this._wakeT);
+      const wk = { fridge: f?.wake, washer: w?.wake, oven: m?.wake, robot: r?.wake }[tab];
+      if (wk) this._wakeT = setTimeout(() => { this._sig = ""; this._render(); }, wk);
+    }
+    /* testata comune: rotella, titolo, sottotitolo, barra, valori, pillola */
+    _dHead({ color, title, sub, subAlert, p, stats, pill, more }) {
+      return `${more ? `<button class="gear" data-more="${esc(more)}" aria-label="${esc(dstr(this._hass).details)}">${DI.gear}</button>` : ""}
+        <div class="dh" style="--c:${color}"><h2>${esc(title)}</h2>${sub ? `<p class="${subAlert ? "alert" : ""}">${esc(sub)}</p>` : ""}${p != null ? `<div class="pb"><i style="width:${Math.round(p * 100)}%"></i></div>` : ""}</div>
+        ${stats.length ? `<div class="stats" style="--c:${color}">${stats.map(([ic, v, u]) => `<div>${DI[ic]}${esc(v)}${u ? `<small>${esc(u)}</small>` : ""}</div>`).join("")}</div>` : ""}
+        ${pill || ""}`;
+    }
+    _li(ico, color, title, sub, right) {
+      return `<div class="li" style="--c:${color}"><span class="lico">${DI[ico]}</span><span class="k">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${right}</div>`;
+    }
+    _sw(id, dis) {
+      const p = this._pend["sw:" + id], st = this._hass.states[id]?.state;
+      if (p && p.v === st) delete this._pend["sw:" + id];
+      const on = (this._pend["sw:" + id]?.v ?? st) === "on";
+      return `<button class="tgl" role="switch" data-dsw="${esc(id)}" aria-checked="${on}"${dis || BAD.includes(st) ? " disabled" : ""}><i></i></button>`;
+    }
+
+    /* ---------- frigo ---------- */
+    _dFridge(f, ids) {
+      const h = this._hass, c = this._config, T = f.T, D = dstr(h), A = astr(h);
+      const ageTxt = (ms) => (ms < 60000 ? T.justNow : A.min(Math.floor(ms / 60000)));
+      const t1 = num(h, ids.t1) ?? f.set1, t2 = num(h, ids.t2) ?? f.set2;
+      const openDoors = f.doors.filter((d) => d.open);
+      let sub, subAlert = false;
+      if (f.late) { sub = T.doorLate(f.late.name, ageTxt(f.late.age)); subAlert = true; }
+      else if (f.hasErr) { sub = T.errLine(f.err); subAlert = true; }
+      else if (f.offline) { sub = T.offLine; subAlert = true; }
+      else sub = `${f.fz === "sf" ? T.sf : T[f.mode]} · ${openDoors.length ? openDoors.map((d) => D.openDoor(d.name)).join(", ") : D.allClosed}`;
+      const zoneName = T.zones[this._pend.fzone?.v ?? f.zone] || f.zone;
+      const zones = (f.zoneOpts.length ? f.zoneOpts : Object.keys(T.zones));
+      const pill = zones.length && !BAD.includes(f.zone) ? `<button class="pill" data-pick aria-expanded="${!!this._pick}">${DI.leaf}<span>${esc(T.myzone)} · ${esc(zoneName)}</span>${DI.chev}</button>` : "";
+      const locked = this._isLocked("fridge"), dis = f.offline || locked ? " disabled" : "";
+      const ps1 = this._pend.fset1, ps2 = this._pend.fset2;
+      const v1 = ps1 ? ps1.v : f.set1, v2 = ps2 ? ps2.v : f.set2;
+      const lock1 = f.mode !== "man", lock2 = f.fz !== "man";
+      const door = (k) => f.doors.find((d) => d.k === k);
+      const art = (k) => { const d = door(k); return d ? { open: d.open, late: d.open && f.late?.name === d.name } : null; };
+      const dr = (d) => d ? `<div class="dr${d.open ? " open" : ""}"><small>${esc(d.name)} · ${d.open ? `${T.open} · ${esc(ageTxt(d.age))}` : T.closed}</small></div>` : `<div class="dr"></div>`;
+      const step = (label, v, key, col, lock, pend) => `<div class="st2" style="--c:${col}"><button data-fset="${key}" data-d="-1" aria-label="−1 °C"${lock || dis ? " disabled" : ""}>−</button><div><small>${esc(label)}</small><b class="${pend ? "pend" : ""}">${degTxt(v)}</b></div><button data-fset="${key}" data-d="1" aria-label="+1 °C"${lock || dis ? " disabled" : ""}>+</button></div>`;
+      const autoOn = f.mode === "auto" || f.fz === "auto";
+      const g = (attr, list, cur, off) => list.map(([k, n, ico, cls]) => `<button ${attr}="${k}" class="${cls || ""}" aria-pressed="${k === cur}"${dis || (off ? " disabled" : "")}>${DI[ico]}<span>${esc(n)}</span></button>`).join("");
+      const presets = Object.keys(T.presetNames).filter((k) => h.states[f.ids[k]]);
+      /* storico: aperture da mezzanotte e temperatura del frigo nelle ultime 24 ore */
+      const hist = this._hist("fridge", [ids.door_a, ids.door_b, ids.door_f], 24);
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      /* cronologia: ogni apertura delle ultime 24 ore con porta, ora e durata (ancora aperta = fino ad adesso) */
+      const opensList = [];
+      [["door_a", ids.door_a], ["door_b", ids.door_b], ["door_f", ids.door_f]].forEach(([k, id]) => {
+        let at = null;
+        (hist?.[id] || []).forEach((x) => {
+          const t = (x.lc ?? x.lu) * 1000;
+          if (x.s === "on") at = t;
+          else if (at != null) { opensList.push({ k, at, dur: t - at }); at = null; }
+        });
+        if (at != null) opensList.push({ k, at, dur: Date.now() - at, now: true });
+      });
+      opensList.sort((a, b) => b.at - a.at);
+      const todayList = opensList.filter((o) => o.at >= midnight.getTime());
+      const longest = Math.max(0, ...todayList.map((o) => o.dur));
+      const durTxt = (ms) => (ms < 60000 ? D.secs(Math.max(1, Math.round(ms / 1000))) : A.min(Math.round(ms / 60000)));
+      const errOk = !f.hasErr;
+      const zoneCur = this._pend.fzone?.v ?? f.zone;
+      const lockF = autoOn || f.mode !== "man", lockZ = autoOn || f.fz !== "man", tempLock = lockF && lockZ;
+      const box = (label, v, key, col, lock, pend) => `<div class="fbox" style="--c:${col}"><small>${esc(label)}</small><b class="${pend ? "pend" : ""}">${degTxt(v)}</b><div class="pm"><button data-fset="${key}" data-d="-1" aria-label="${esc(label)} −1 °C"${lock || dis ? " disabled" : ""}>−</button><button data-fset="${key}" data-d="1" aria-label="${esc(label)} +1 °C"${lock || dis ? " disabled" : ""}>+</button></div></div>`;
+      /* modalità: toccata quella accesa si spegne (torna Manuale); senza Auto-Set */
+      const mb = (attr, k, cur, n, ico, cls) => `<button ${attr}="${k === cur ? "man" : k}" class="${cls}" aria-pressed="${k === cur}"${dis || (autoOn ? " disabled" : "")}>${DI[ico]}<span>${esc(n)}</span></button>`;
+      const doorName = (k) => door(k)?.name || k;
+      return `<div class="dc${f.alert ? " alert" : ""}" style="--c:${f.color}">
+        <div class="hicons"><span style="--c:${f.offline ? "var(--a-red)" : "var(--gh-ok)"}" title="${esc(f.offline ? D.offline : D.online)}" aria-label="${esc(f.offline ? D.offline : D.online)}">${DI.wifi}</span><span style="--c:${errOk ? "var(--gh-mut)" : "var(--a-red)"}" title="${esc(errOk ? D.noErr : f.err)}" aria-label="${esc(errOk ? D.noErr : f.err)}">${DI.warn}</span></div>
+        ${this._dHead({ color: f.color, title: c.fridge_name || T.fridge, sub, subAlert, stats: [["thermo", degTxt(v1), D.fridgeT], ["snow", degTxt(v2), D.freezerT], ["door", openDoors.length ? D.openN(openDoors.length) : D.closedAll, ""]] })}
+        ${this._lockRow("fridge", f.offline)}
+        <div class="stage">
+          <div class="fx">
+            ${fridgeArt({ doorL: art("door_a"), doorR: art("door_b"), drawer: art("door_f"), t1: degTxt(v1), t2: degTxt(v2), sc: f.mode === "cool", sf: f.fz === "sf", hol: f.mode === "holiday", brand: c.fridge_brand, dispenser: !!c.fridge_dispenser, dark: !!h.themes?.darkMode })}
+            <div class="fside">
+              <div class="fbox" style="--c:var(--gh-cool)"><small>${esc(T.auto)}</small><button class="tgl" role="switch" data-fmode="${autoOn ? "man" : "auto"}" aria-checked="${autoOn}" aria-label="${esc(T.auto)}"${dis}><i></i></button></div>
+              ${box(T.fridge, v1, "set1", "var(--gh-cool)", lockF, ps1)}
+              ${box(T.freezer, v2, "set2", "var(--gh-ice)", lockZ, ps2)}
+            </div>
+          </div>
+          <div class="note">${esc(autoOn ? D.autoOn : lockF || lockZ ? D.tempLock : D.autoOff)}</div>
+        </div>
+        <div class="sec"><h3>${esc(D.modes)}</h3>
+          <div class="sub">${esc(autoOn ? D.autoLock : D.modeOff)}</div>
+          <div class="grid4 g3" style="--c:var(--gh-cool)">${mb("data-fmode", "cool", f.mode, T.cool, "snow", "ice")}${mb("data-fmode", "holiday", f.mode, T.holiday, "moon", "hol")}${mb("data-fzmode", "sf", f.fz, T.sf, "snow", "ice")}</div>
+        </div>
+        ${zones.length && !BAD.includes(f.zone) ? `<div class="sec"><h3>${esc(T.myzone)}</h3><div class="zrow" style="--c:var(--gh-cool)">${zones.map((z) => `<button data-fzone="${esc(z)}" aria-pressed="${z === zoneCur}"${dis}>${esc(T.zones[z] || z)}</button>`).join("")}</div></div>` : ""}
+        <div class="sec"><h3>${esc(D.today)}</h3><div class="dl">
+          ${this._li("door", "var(--gh-cool)", D.openings, todayList.length ? [D.lastOpen(this._when(todayList[0].at)), longest ? D.longest(durTxt(longest)) : ""].filter(Boolean).join(", ") : hist ? D.none : "…", `<span class="val">${hist ? todayList.length : "–"}</span>`)}
+        </div></div>
+        ${presets.length ? `<div class="sec"><h3>${esc(D.presets)}</h3><div class="wrapchips">${presets.map((k) => `<button data-fpreset="${k}"${dis}>${esc(T.presetNames[k])}</button>`).join("")}</div><div class="note" style="text-align:left;padding:0 2px">${esc(this._fmsg || T.presetNote)}</div></div>` : ""}
+        ${this._ferr ? `<div class="warnrow red">${DI.warn}${esc(this._ferr)}</div>` : ""}
+      </div>`;
+    }
+
+    /* ---------- lavatrice ---------- */
+    _dWasher(w, ids) {
+      const h = this._hass, c = this._config, T = w.T, D = dstr(h), A = astr(h);
+      const st = (id) => h.states[id]?.state;
+      const val = (id) => { const s = st(id); return BAD.includes(s) ? null : s; };
+      const n1 = (x, d = 1) => String(Math.round(Number(x) * 10 ** d) / 10 ** d).replace(".", ",");
+      /* da spenta: ultimo lavaggio e ultimi totali dallo storico (7 giorni) */
+      const hist = this._hist("washer", [ids.state, ids.prog, ids.cycles, ids.wtot, ids.etot, ids.wavg, ids.water, ids.energy, ids.weight], 168);
+      const lastOk = (id, before = Infinity) => { const a = (hist?.[id] || []).filter((x) => !BAD.includes(x.s) && (x.lc ?? x.lu) * 1000 <= before); return a.length ? a[a.length - 1].s : null; };
+      let lastWash = null;
+      const sh = hist?.[ids.state] || [];
+      for (let i = sh.length - 1; i >= 0; i--) {
+        if (sh[i].s === "finished") {
+          const end = (sh[i].lc ?? sh[i].lu) * 1000;
+          let start = null;
+          for (let j = i - 1; j >= 0; j--) { if (sh[j].s === "running") start = (sh[j].lc ?? sh[j].lu) * 1000; else if (start != null) break; }
+          lastWash = { end, start, prog: lastOk(ids.prog, end + 300000), water: lastOk(ids.water, end + 300000), energy: lastOk(ids.energy, end + 300000), weight: lastOk(ids.weight, end + 300000) };
+          break;
+        }
+      }
+      const k = w.k, run = w.running, off = w.offline;
+      const ctl = run || ["ready", "delayed"].includes(k);
+      const noRemote = !w.remote && ctl;
+      const dis = !w.remote || this._isLocked("washer") ? " disabled" : "";
+      let sub = w.detail, subAlert = w.alert;
+      if (off) sub = lastWash ? D.offLast(this._when(lastWash.end)) : D.offNoHist;
+      const ringP = k === "done" ? 1 : run ? w.ring.p : 0;
+      const lenTxt = (a, b) => (a && b ? A.min(Math.max(1, Math.round((b - a) / 60000))) : "");
+      let stats;
+      if (off) stats = lastWash ? [["clock", lenTxt(lastWash.start, lastWash.end) || "–", ""], ...(lastWash.water ? [["drop", n1(lastWash.water, 0), "L"]] : []), ...(lastWash.energy ? [["bolt", n1(lastWash.energy, 2), "kWh"]] : [])] : [];
+      else if (k === "done") stats = [["clock", w.doneAt || "–", ""], ...(val(ids.water) ? [["drop", n1(val(ids.water), 0), "L"]] : []), ...(w.energy ? [["bolt", n1(w.energy, 2), "kWh"]] : [])];
+      else stats = [["clock", w.leftTxt || "–", ""], ...(w.tempTxt ? [["thermo", w.tempTxt, ""]] : []), ...(w.spinTxt ? [["spin", w.spinTxt, w.spinV === "0" ? "" : T.rpm]] : []), ...(run && w.weight ? [["kg", n1(w.weight), "kg"]] : [])];
+      /* pillola: il programma; da ferma si tocca per sceglierlo */
+      const progName = w.prog && !BAD.includes(w.prog) ? w.prog : "";
+      const canPick = ["ready", "delayed"].includes(k) && !!h.states[ids.sprog]?.attributes.options?.length;
+      const pill = off || !progName ? "" : canPick ? `<button class="pill" data-pick aria-expanded="${!!this._pick}">${DI.shirt}<span>${esc(this._pend.wprog?.v ?? progName)}</span>${DI.chev}</button>` : `<div class="pill static">${DI.shirt}<span>${esc(progName)}</span></div>`;
+      let picker = "";
+      if (canPick && this._pick) {
+        const sp = h.states[ids.sprog], opts = sp?.attributes.options || [];
+        const curP = this._pend.wprog?.v ?? sp?.state;
+        const favSrc = Array.isArray(c.washer_programs) && c.washer_programs.length ? c.washer_programs : WASHER_FAV;
+        const fav = favSrc.filter((o) => opts.includes(o));
+        const list = this._wmore ? [...fav, ...opts.filter((o) => !fav.includes(o))] : (BAD.includes(curP) || fav.includes(curP) ? fav : [curP, ...fav]);
+        picker = `<div class="wrapchips" style="--c:var(--gh-blue);justify-content:center">${list.map((o) => `<button data-wprog="${esc(o)}" aria-pressed="${o === curP}"${dis}>${esc(o)}</button>`).join("")}${this._wmore || opts.length <= fav.length ? "" : `<button data-wmore${dis}>${esc(T.more)}</button>`}</div>`;
+      }
+      const R = 88, C = 2 * Math.PI * R;
+      const centre = off ? `<b class="w">${esc(T.off)}</b><span>${esc(D.turnOn)}</span>`
+        : k === "done" ? `<b class="w">${esc(T.done)}</b><span>${esc(T.doneAt(w.doneAt))}</span><em>${esc(D.toEmpty)}</em>`
+        : k === "error" ? `<b class="w">${esc(T.error)}</b><span>${esc(w.detail)}</span>`
+        : run ? `<b>${w.left != null ? Math.round(w.left) : "–"}</b><span>${esc(D.minutes)}${w.end ? ` · ${esc(D.ends(w.end))}` : ""}</span><em>${esc(k === "paused" ? T.paused : w.phName)}</em>`
+        : k === "delayed" ? `<b class="w">${esc(T.delayed)}</b><span>${esc(w.detail)}</span>`
+        : `<b>${esc(w.leftTxt || "–")}</b><span>${esc(D.duration)}</span><em>${esc(D.ready)}</em>`;
+      const phases = off || k === "error" || !(run || k === "done") ? "" : `<div class="phases">${T.phases.map((n, i) => `<div class="${i < w.phIdx ? "done" : i === w.phIdx ? "now" : ""}"><i></i><small>${esc(n)}</small></div>`).join("")}</div>`;
+      const acts = run ? `<div class="acts">${k === "paused" ? `<button class="go wa" data-wact="resume"${dis}>${esc(T.resume)}</button>` : `<button data-wact="pause"${dis}>${esc(T.pause)}</button>`}<button data-wact="stop"${dis}>${esc(T.stop)}</button></div>`
+        : ["ready", "delayed"].includes(k) ? `<div class="acts"><button class="go wa" data-wact="start"${dis}>${esc(T.start)}</button></div>` : "";
+      /* da ferma: temperatura, giri, partenza e opzioni */
+      let setup = "";
+      if (["ready", "delayed"].includes(k)) {
+        const P = this._pend;
+        const curT = P.wtemp?.v ?? st(ids.stemp), curS = P.wspin?.v ?? st(ids.sspin);
+        const temps = h.states[ids.stemp]?.attributes.options || [], spins = h.states[ids.sspin]?.attributes.options || [];
+        const chips = (row, items, cur, attr, fmt) => `<div class="modes" data-row="${row}">${items.map((o) => `<button ${attr}="${esc(o)}" class="bl" aria-pressed="${o === cur}"${dis}>${esc(fmt(o))}</button>`).join("")}</div>`;
+        const dly = h.states[ids.delay], pd = P.wdelay, dv = pd ? pd.v : num(h, ids.delay) || 0;
+        const rs = h.states[ids.rinsesel], rOpts = rs?.attributes.options || [], rCur = this._pend["sel:" + ids.rinsesel]?.v ?? rs?.state;
+        const opt = [
+          h.states[ids.prewash] ? this._li("drop", "var(--gh-blue)", D.prewash, "", this._sw(ids.prewash, dis)) : "",
+          h.states[ids.fresh] ? this._li("fan", "var(--gh-blue)", D.fresh, D.freshSub, this._sw(ids.fresh, dis)) : "",
+          h.states[ids.night] ? this._li("moon", "var(--gh-blue)", D.night, D.nightSub, this._sw(ids.night, dis)) : "",
+          rOpts.length ? this._li("spin", "var(--gh-blue)", D.rinses, "", `<div class="seg2">${rOpts.map((o) => `<button data-dsel="${esc(ids.rinsesel)}" data-opt="${esc(o)}" aria-pressed="${o === rCur}"${dis}>${esc(o)}</button>`).join("")}</div>`) : "",
+        ].join("");
+        setup = `<div class="sec ctl"><h3>${esc(D.set)}</h3>
+          ${temps.length ? `<div class="row2"><label>${esc(T.temp)}</label>${chips("wt", temps, curT, "data-wtemp", (o) => (o === "0" ? T.cold : `${o}°`))}</div>` : ""}
+          ${spins.length ? `<div class="row2"><label>${esc(T.spinL)}</label>${chips("ws", spins, curS, "data-wspin", (o) => (o === "0" ? T.noSpin : o))}</div>` : ""}
+          ${dly ? `<div class="row2"><label>${esc(T.delayL)}</label><div class="step"><button data-wdelay="-1" aria-label="−30 min"${dis}>−</button><output class="${pd ? "pend" : ""}">${esc(dv ? T.inT(A.min(dv)) : T.now)}</output><button data-wdelay="1" aria-label="+30 min"${dis}>+</button></div></div>` : ""}
+        </div>
+        ${opt ? `<div class="sec ctl"><h3>${esc(D.options)}</h3><div class="dl">${opt}</div></div>` : ""}`;
+      }
+      /* consumi del lavaggio */
+      let usage = "";
+      if (run || k === "done") {
+        const det = val(ids.det), soft = val(ids.soft), wat = val(ids.water);
+        const rows = [
+          wat ? this._li("drop", "var(--gh-cool)", D.water, "", `<span class="val">${n1(wat, 0)} L</span>`) : "",
+          w.energy != null ? this._li("bolt", "var(--gh-heat)", D.energy, "", `<span class="val">${n1(w.energy, 2)} kWh</span>`) : "",
+          w.weight ? this._li("kg", "var(--gh-blue)", D.load, D.weighed, `<span class="val">${n1(w.weight)} kg</span>`) : "",
+          det || soft ? this._li("leaf", "var(--gh-ok)", D.detSoft, D.autoDose, `<span class="val">${[det ? `${n1(det, 0)} g` : "–", soft ? `${n1(soft, 0)} g` : "–"].join(" · ")}</span>`) : "",
+        ].join("");
+        if (rows) usage = `<div class="sec"><h3>${esc(k === "done" ? D.thisWash : D.soFar)}</h3><div class="dl">${rows}</div></div>`;
+      }
+      const last = off && lastWash ? `<div class="sec"><h3>${esc(D.lastWash)}</h3><div class="dl">${this._li("shirt", "var(--gh-ok)", lastWash.prog || T.washer, lastWash.start ? D.from(this._when(lastWash.start), this._when(lastWash.end)) : this._when(lastWash.end), lastWash.weight ? `<span class="val">${n1(lastWash.weight)} kg</span>` : "")}</div></div>` : "";
+      /* totali: valori di adesso, o gli ultimi letti se è spenta */
+      const tv = (id) => val(id) ?? lastOk(id);
+      const cyc = tv(ids.cycles), wt = tv(ids.wtot), et = tv(ids.etot), wa = tv(ids.wavg);
+      const tot = [
+        cyc ? this._li("spin", "var(--gh-blue)", D.washes, "", `<span class="val">${esc(cyc)}</span>`) : "",
+        wt ? this._li("drop", "var(--gh-cool)", D.water, wa ? D.avg(`${n1(wa, 0)} L`) : "", `<span class="val">${Number(wt) >= 1000 ? `${n1(Number(wt) / 1000)} m³` : `${n1(wt, 0)} L`}</span>`) : "",
+        et ? this._li("bolt", "var(--gh-heat)", D.energy, "", `<span class="val">${n1(et, 0)} kWh</span>`) : "",
+      ].join("");
+      const careRow = (id, ico, name) => { const s = st(id); if (BAD.includes(s)) return ""; return this._li(ico, s === "on" ? "var(--gh-heat)" : "var(--gh-ok)", name, "", `<span class="val ${s === "on" ? "bad" : "ok"}">${esc(s === "on" ? D.needed : D.notNeeded)}</span>`); };
+      const care = careRow(ids.drum, "spin", D.drum) + careRow(ids.filter, "drop", D.filter);
+      return `<div class="dc${w.alert ? " alert" : ""}${noRemote ? " noremote" : ""}" style="--c:${w.color}">
+        ${this._dHead({ color: w.color, title: c.washer_name || T.washer, sub, subAlert, p: run || k === "done" ? ringP : null, stats, pill, more: ids.state })}
+        ${picker}
+        ${!ctl ? "" : noRemote ? `<div class="warnrow">${DI.warn}${esc(T.remoteOff)}</div>` : this._lockRow("washer", false)}
+        <div class="stage">
+          <div class="drum"><svg class="r" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--a-track)" stroke-width="7"/>${ringP ? `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${w.color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(C * ringP).toFixed(1)} ${C.toFixed(1)}"/>` : ""}</svg><div class="in">${centre}</div></div>
+          ${phases}
+          ${acts}
+        </div>
+        ${this._werr ? `<div class="warnrow red">${DI.warn}${esc(this._werr)}</div>` : ""}
+        ${setup}
+        ${usage}
+        ${last}
+        ${off && (tot || last) ? `<div class="note">${esc(D.offWhy)}</div>` : ""}
+        ${tot ? `<div class="sec"><h3>${esc(D.total)}</h3><div class="dl">${tot}</div></div>` : ""}
+        ${care ? `<div class="sec"><h3>${esc(D.care)}</h3><div class="dl">${care}</div></div>` : ""}
+      </div>`;
+    }
+
+    /* ---------- forno ---------- */
+    _dOven(m, ids) {
+      const h = this._hass, c = this._config, T = astr(h), D = dstr(h);
+      const low = m.dual && m.lo && this._cav === "low";
+      const v = low ? m.lo : m.up, id = low ? m.lids : m.ids, n = low ? 2 : 1;
+      const lang = h.locale?.language || h.language || "it";
+      const hhmm = (d) => d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+      const sel = h.states[id.mode];
+      const hidden = c.oven_hidden_modes || OVEN_HIDDEN;
+      const order = OVEN_MODES.map((x) => x[0]);
+      const opts = (sel?.attributes.options || []).filter((o) => !hidden.includes(o)).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+      const curMode = this._pend[`mode${n}`]?.v ?? v.mode;
+      const nst = h.states[id.setpoint];
+      const pset = this._pend[`set${n}`], ptime = this._pend[`time${n}`];
+      const setV = pset ? pset.v : v.set, timeV = ptime ? ptime.v : (num(h, id.cook_time) || 0);
+      const unav = v.k === "unav" || !nst;
+      const remoteOff = h.states[m.ids.remote]?.state === "off";
+      const olocked = this._isLocked("oven");
+      const dis = unav || remoteOff || olocked ? " disabled" : "";
+      const anyOn = m.anyOn;
+      const color = m.alarm ? "#e53935" : v.on ? "var(--gh-heat)" : v.k === "done" ? "var(--gh-ok)" : "var(--gh-mut)";
+      /* sottotitolo */
+      const md = (x) => (x.mode && x.mode !== "no_operation" ? modeLabel(h, x.mode) : "");
+      let sub, subAlert = false;
+      if (m.doorLate) { sub = T.doorLate(T.min(Math.max(1, Math.round(m.doorAge / 60000)))); subAlert = true; }
+      else if (m.alarm) { sub = T.alarmLine(m.codes.join(", ")); subAlert = true; }
+      else if (unav) sub = T.lineUnav;
+      else if (v.on || v.k === "done") {
+        const line = { pre: T.linePre(v.temp != null ? Math.round(v.temp) : "–", v.set ?? "–"), cook: v.left != null ? T.lineCook(T.min(v.left), v.end ? hhmm(v.end) : "–") : T.cook, free: T.lineFree(T.min(v.since ?? 0)), pause: T.linePause, done: T.lineDone }[v.k];
+        /* in preriscaldo la riga dice già l'obiettivo */
+        sub = [md(v) + (v.set != null && v.k !== "pre" ? ` ${v.set}°` : ""), line].filter(Boolean).join(" · ");
+      } else {
+        const ms = h.states[m.ids.machine];
+        sub = ms ? D.lastUse(this._when(new Date(ms.last_changed).getTime())) : T.lineOff;
+      }
+      const stats = !v.on ? [...(v.temp != null ? [["thermo", `${Math.round(v.temp)}°`, ""]] : []), ...(h.states[m.ids.lock]?.state === "on" ? [["lock", T.lock, ""]] : [])]
+        : [["thermo", v.temp != null ? `${Math.round(v.temp)}°` : "–", v.set != null ? `/${v.set}°` : ""], ["clock", v.left != null ? T.min(v.left) : T.min(v.since ?? 0), ""], ...(v.p > 0 && v.k !== "free" ? [["pct", String(Math.round(v.p * 100)), "%"]] : [])];
+      const pill = m.dual ? `<div class="pillseg"><button data-cav="up" aria-pressed="${!low}">${esc(T.upperT)}</button><button data-cav="low" aria-pressed="${!!low}">${esc(T.lowerT)}</button></div>` : "";
+      const win = (x, label, tall) => {
+        const on = x && x.on;
+        return `<div class="win${tall ? " tall" : ""}${on ? " on" : ""}">${label ? `<small>${esc(label)}</small>` : ""}${on ? `<b>${x.temp != null ? Math.round(x.temp) + "°" : "–"}</b><span>${esc([md(x), x.left != null ? T.min(x.left) : x.k === "pre" ? `→ ${x.set ?? "–"}°` : ""].filter(Boolean).join(" · "))}</span>` : `<span>${esc(x ? (x.k === "done" ? T.done : T.isOff) : T.isOff)}</span>`}</div>`;
+      };
+      const light = h.states[m.ids.light], pl = this._pend.light;
+      const lightOn = (pl ? pl.v : light?.state) === "on";
+      const where = m.dual ? ` ${low ? T.lower : T.upper}` : "";
+      const acts = v.on ? `<div class="acts"><button class="pri" data-act="stop"${olocked ? " disabled" : ""}>${esc(T.stop + where)}</button></div>` : "";
+      const sound = ids.sound && h.states[ids.sound];
+      const door = h.states[m.ids.door]?.state === "on";
+      /* display del pannello: ora da spento, temperatura e tempo in cottura, «Pronto» a fine cottura */
+      const ovenDisp = () => {
+        if (unav) return "– –";
+        const dg = (x) => (x?.temp != null ? `${Math.round(x.temp)}°` : "–");
+        const tail = (x) => (x.k === "pre" ? `→ ${x.set ?? "–"}°` : x.left != null ? T.min(x.left) : "");
+        if (m.dual && anyOn) return `<div class="two">${[[m.up, T.upperT], [m.lo, T.lowerT]].map(([x, l]) => `<div class="${x?.on ? "" : "off"}">${x?.on ? dg(x) : "--"}<small>${esc(l.toUpperCase())}</small></div>`).join("")}</div>`;
+        const x = m.up?.on ? m.up : m.lo?.on ? m.lo : null;
+        if (x) return `${dg(x)}<small>${esc([md(x).toUpperCase(), tail(x)].filter(Boolean).join(" · "))}</small>`;
+        if ([m.up?.k, m.lo?.k].includes("done")) return esc(T.done.toUpperCase());
+        return esc(hhmm(new Date()));
+      };
+      /* ultima cottura negli ultimi 7 giorni: da stato macchina attivo a fermo, con la modalità e la temperatura di allora */
+      const oh = this._hist("oven", [m.ids.machine, m.ids.mode, m.ids.setpoint], 168);
+      let lastRun = null;
+      if (oh) {
+        let st = null;
+        (oh[m.ids.machine] || []).forEach((x) => {
+          const t = (x.lc ?? x.lu) * 1000;
+          if (["active", "pause"].includes(x.s)) { if (st == null) st = t; }
+          else if (st != null) { lastRun = { at: st, end: t }; st = null; }
+        });
+        if (lastRun) {
+          const before = (id2) => (oh[id2] || []).filter((x) => (x.lc ?? x.lu) * 1000 <= lastRun.end && !["no_operation", "unknown", "unavailable"].includes(x.s)).pop()?.s;
+          lastRun.mode = before(m.ids.mode); lastRun.set = before(m.ids.setpoint);
+        }
+      }
+      const cloud = h.states[m.ids.cloud], cloudOk = cloud ? cloud.state === "on" : !unav;
+      const hasMode = curMode && curMode !== "no_operation";
+      const pick = this._opick && !dis;
+      const lightBusy = pl ? (pl.v === "on" ? T.lightGoingOn : T.lightGoingOff) : door ? D.lightDoor : "";
+      const timerBox = v.on
+        ? `<div class="fbox tm" style="--c:var(--gh-heat)"><small>${esc(T.timer + where)}</small><b class="${ptime ? "pend" : ""}${timeV ? "" : " sm"}">${esc(timeV ? T.min(timeV) : D.noTimerS)}</b><div class="pm"><button data-step="time" data-d="-5" aria-label="${esc(T.timer)} −5 min"${dis}>−</button><button data-step="time" data-d="5" aria-label="${esc(T.timer)} +5 min"${dis}>+</button></div></div>`
+        : `<div class="fbox tm"><small>${esc(T.timer)}</small><b class="sm">${esc(D.noTimerS)}</b><span class="nt">${esc(D.timerAfter)}</span></div>`;
+      const mainBtn = v.on
+        ? `<button class="bigact stop" data-act="stop"${olocked ? " disabled" : ""}>${esc(T.stop + where)}</button>`
+        : `<button class="bigact go" data-act="start"${dis || !hasMode ? " disabled" : ""}>${esc(T.start + where)}</button>`;
+      return `<div class="dc${m.alert ? " alert" : ""}" style="--c:${color}">
+        <div class="hicons"><span style="--c:${cloudOk ? "var(--gh-ok)" : "var(--a-red)"}" title="${esc(cloudOk ? D.online : D.offline)}" aria-label="${esc(cloudOk ? D.online : D.offline)}">${DI.wifi}</span><span style="--c:${remoteOff ? "var(--gh-mut)" : "var(--gh-ok)"}" title="${esc(remoteOff ? D.smartOff : D.smartOn)}" aria-label="${esc(remoteOff ? D.smartOff : D.smartOn)}">${DI.remote}</span><span style="--c:${m.alarm ? "var(--a-red)" : "var(--gh-mut)"}" title="${esc(m.alarm ? m.codes.join(", ") : D.alarmNone)}" aria-label="${esc(m.alarm ? m.codes.join(", ") : D.alarmNone)}">${DI.warn}</span></div>
+        ${this._dHead({ color, title: c.oven_name || T.oven, sub, subAlert, p: ["pre", "cook"].includes(v.k) && v.p > 0 ? v.p : null, stats })}
+        ${remoteOff || unav ? "" : this._lockRow("oven", unav)}
+        <div class="stage">
+          ${pill}
+          <div class="og">
+            ${ovenArt({ on: anyOn, done: !anyOn && [m.up?.k, m.lo?.k].includes("done"), lit: lightOn || door, open: door, late: m.doorLate, dual: m.dual, up: m.up, lo: m.lo, brand: c.oven_brand, disp: ovenDisp(), dark: !!h.themes?.darkMode })}
+            <div class="fbox m" style="--c:var(--gh-heat)"><small>${esc(T.mode + where)}</small><button class="msel" data-opick aria-expanded="${pick}"${dis}>${hasMode ? `${ovenIcon(curMode)}<span>${esc(modeLabel(h, curMode))}</span>` : `<span>${esc(D.pick)}</span>`}${DI.chev}</button></div>
+            <div class="fbox t" style="--c:var(--gh-heat)"><small>${esc(T.temp + where)}</small><b class="${pset ? "pend" : ""}">${setV != null ? `${setV}°` : "—"}</b><div class="pm"><button data-step="set" data-d="-5" aria-label="${esc(T.temp)} −5 °C"${dis}>−</button><button data-step="set" data-d="5" aria-label="${esc(T.temp)} +5 °C"${dis}>+</button></div></div>
+            ${light ? `<div class="fbox l" style="--c:var(--gh-heat)"><small>${esc(D.light)}</small><button class="tgl" role="switch" data-act="light" aria-checked="${lightOn}" aria-label="${esc(D.light)}"${pl || unav ? " disabled" : ""}><i></i></button>${lightBusy ? `<span class="nt">${esc(lightBusy)}</span>` : ""}</div>` : ""}
+            ${timerBox}
+          </div>
+          ${pick && opts.length ? `<div class="grid4 hs" data-row="om" style="--c:var(--gh-heat)">${opts.map((o) => `<button data-mode="${esc(o)}" aria-pressed="${o === curMode}">${ovenIcon(o)}<span>${esc(modeLabel(h, o))}</span></button>`).join("")}</div>` : ""}
+          ${mainBtn}
+          ${!v.on && !hasMode && !dis ? `<div class="note">${esc(D.needMode)}</div>` : ""}
+        </div>
+        ${this._err ? `<div class="warnrow red">${DI.warn}${esc(this._err)}</div>` : ""}
+        <div class="sec"><h3>${esc(D.today)}</h3><div class="dl">
+          ${!oh ? this._li("history", "var(--gh-heat)", D.lastCook, "…", "") : lastRun ? this._li("history", "var(--gh-heat)", D.lastCook, [this._when(lastRun.at), [lastRun.mode ? modeLabel(h, lastRun.mode) : "", lastRun.set != null ? `${Math.round(Number(lastRun.set))}°` : ""].filter(Boolean).join(" ")].filter(Boolean).join(" · "), `<span class="val">${esc(T.min(Math.max(1, Math.round((lastRun.end - lastRun.at) / 60000))))}</span>`) : this._li("history", "var(--gh-heat)", D.noCook, "", "")}
+        </div></div>
+        ${sound ? `<div class="sec"><h3>${esc(D.oven)}</h3><div class="dl">${this._li("sound", "var(--gh-blue)", D.sounds, "", this._sw(ids.sound, unav || remoteOff || olocked))}</div></div>` : ""}
+      </div>`;
+    }
+
+    static getConfigForm() {
+      const base = GlassAppliancesCard.getConfigForm();
+      return { ...base, schema: [...base.schema.filter((s) => s.name !== "min_height"), { name: "default_tab", selector: { select: { options: ["fridge", "washer", "robot", "oven"] } } }, { name: "oven_brand", selector: { text: {} } }, { name: "fridge_brand", selector: { text: {} } }, { name: "fridge_dispenser", selector: { boolean: {} } }] };
+    }
+  }
+  Object.assign(LABELS, { default_tab: "Scheda all'apertura / Tab shown first", oven_brand: "Scritta sul vetro del forno / Oven glass label", fridge_brand: "Scritta sulla porta del frigo / Fridge door label", fridge_dispenser: "Frigo con dispenser d'acqua / Fridge water dispenser", robot_card: "Card del robot (YAML) / Robot card" });
+  if (!customElements.get(DTAG)) customElements.define(DTAG, GlassApplianceDetailCard);
+  window.customCards.push({ type: DTAG, name: "Glass Appliance Detail Card", description: "Detailed appliance page: pill tabs and one big card per appliance (fridge, washer, oven; the robot uses its own card), same glass and controls as the appliances card.", preview: false });
+
   console.info(`%c GLASS-HOME-CARD %c ${VERSION} `, "background:#7a5ae0;color:#fff;border-radius:3px 0 0 3px", "background:#eee;color:#333;border-radius:0 3px 3px 0");
 })();
