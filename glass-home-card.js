@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.18.1";
+  const VERSION = "0.20.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -338,7 +338,7 @@
       readyShort: "pronto", lineOff: "Scegli modalità e temperatura, poi Avvia", noTimerStart: "Parte senza timer: lo metti quando inforni, a forno acceso.", noTimerFail: "Avvio senza timer non riuscito, il forno non è partito", linePre: (t, s) => `Sta scaldando: ${t}° su ${s}°`,
       lineCook: (l, e) => `Mancano ${l} · finisce alle ${e}`, lineFree: (m) => `Acceso da ${m} · senza timer`, linePause: "In pausa", lineDone: "Finito", lineUnav: "Il forno non risponde",
       inside: "dentro", target: "obiettivo", isOff: "spento", lock: "Blocco bambini", doorLate: (m) => `Sportello aperto da ${m} con il forno acceso`, alarmLine: (c) => `Il forno segnala un allarme (${c})`,
-      mode: "Modalità", temp: "Temperatura", timer: "Timer", noTimer: "Senza timer", start: "Avvia", stop: "Ferma", lightOn: "Accendi luce", lightOff: "Spegni luce",
+      mode: "Modalità", temp: "Temperatura", timer: "Timer", noTimer: "Senza timer", smartOnS: "Smart Control acceso", lightS: "Luce", smartOffS: "Smart Control spento · solo luce e Ferma", lightIsOn: "Accesa", lightIsOff: "Spenta", lightBtnOn: "Accendi", lightBtnOff: "Spegni", timerAfterS: "dopo l'avvio", change: "Cambia", pickS: "Scegli", start: "Avvia", stop: "Ferma", lightOn: "Accendi luce", lightOff: "Spegni luce",
       remoteOff: "Smart Control è spento sul forno: per scegliere modalità, temperatura e timer e per avviarlo da qui, accendilo dal pannello. Luce e Ferma funzionano sempre.", lightGoingOn: "Accendo…", lightGoingOff: "Spengo…", tapToSet: "Tocca per impostare", locked: "Comandi bloccati", unlocked: "Comandi attivi: si ribloccano da soli", edit: "Modifica", relock: "Blocca", doorBrief: (m) => `Sportello aperto da ${m}`, briefPre: (t, s) => `${t}° → ${s}°`, briefLeft: (l) => `mancano ${l}`, briefSince: (m) => `da ${m}`, both2: "Sopra e sotto", onlyLow: "Vano sotto", onlyUp: "Vano sopra",
       min: (n) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, "0")}`), door: "Sportello aperto", err: "Comando non riuscito",
     },
@@ -348,7 +348,7 @@
       readyShort: "done", lineOff: "Pick mode and temperature, then Start", noTimerStart: "Starts without a timer: set one when the food goes in.", noTimerFail: "Could not start without a timer, the oven did not start", linePre: (t, s) => `Heating: ${t}° of ${s}°`,
       lineCook: (l, e) => `${l} left · ends at ${e}`, lineFree: (m) => `On for ${m} · no timer`, linePause: "Paused", lineDone: "Finished", lineUnav: "The oven does not answer",
       inside: "inside", target: "target", isOff: "off", lock: "Child lock", doorLate: (m) => `Door open for ${m} with the oven on`, alarmLine: (c) => `The oven reports an alarm (${c})`,
-      mode: "Mode", temp: "Temperature", timer: "Timer", noTimer: "No timer", start: "Start", stop: "Stop", lightOn: "Light on", lightOff: "Light off",
+      mode: "Mode", temp: "Temperature", timer: "Timer", noTimer: "No timer", smartOnS: "Smart Control on", lightS: "Light", smartOffS: "Smart Control off · light and Stop only", lightIsOn: "On", lightIsOff: "Off", lightBtnOn: "Turn on", lightBtnOff: "Turn off", timerAfterS: "after start", change: "Change", pickS: "Choose", start: "Start", stop: "Stop", lightOn: "Light on", lightOff: "Light off",
       remoteOff: "Smart Control is off on the oven: turn it on at the panel to pick mode, temperature and timer and to start it from here. Light and Stop always work.", lightGoingOn: "Turning on…", lightGoingOff: "Turning off…", tapToSet: "Tap to set up", locked: "Controls locked", unlocked: "Controls on: they lock again by themselves", edit: "Edit", relock: "Lock", doorBrief: (m) => `Door open for ${m}`, briefPre: (t, s) => `${t}° → ${s}°`, briefLeft: (l) => `${l} left`, briefSince: (m) => `for ${m}`, both2: "Top and bottom", onlyLow: "Bottom cavity", onlyUp: "Top cavity",
       min: (n) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, "0")}`), door: "Door open", err: "Command failed",
     },
@@ -530,7 +530,7 @@
       lineClean: (r, a, t) => `Sta pulendo${r ? ` ${r}` : ""} · ${a} m² in ${t} min`, linePause: (r) => `In pausa${r ? ` · ${r}` : ""}`, lineBack: "Torna alla base",
       lineWash: "La base lava i panni", lineDry: (m) => `Asciuga i panni${m ? ` · mancano ${m}` : ""}`, lineEmpty: "La base svuota il robot",
       lineErr: (e) => `Il robot segnala: ${e}`, lineWater: "Riempi il serbatoio dell'acqua pulita nella base", lineOff: "Il robot non risponde",
-      dockDetail: (b, l) => `Batteria ${b}%${l ? ` · ultima pulizia ${l}` : ""}`, partsOk: "ok", partsLow: (n, p) => `${n} ${p}%`,
+      dockDetail: (b, l) => `Batteria ${b}%${l ? ` · pulito ${l}` : ""}`, partsOk: "ok", partsAll: "tutti ok", geniusSub: "il robot sceglie da solo come pulire ogni stanza", deepSub: "più passaggi, più lenta", geniusModes: "Modalità CleanGenius", partsLow: (n, p) => `${n} ${p}%`,
       partNames: { main_brush_left: "spazzola", side_brush_left: "spazz. laterale", filter_left: "filtro", sensor_dirty_left: "sensori", wheel_dirty_left: "ruote" },
       homeClean: (r) => `Robot${r ? ` in ${r}` : " pulisce"}`, homePause: "Robot in pausa", homeBack: "Robot torna alla base", homeWash: "Robot lava i panni", homeErr: "Robot in errore", homeWater: "Robot senza acqua",
       noGeniusMode: "Le modalità di CleanGenius compaiono quando è acceso.", detailsHint: "Mappa e tutte le impostazioni in «Dettagli ›».",
@@ -545,7 +545,7 @@
       lineClean: (r, a, t) => `Cleaning${r ? ` ${r}` : ""} · ${a} m² in ${t} min`, linePause: (r) => `Paused${r ? ` · ${r}` : ""}`, lineBack: "Going back to the dock",
       lineWash: "The dock is washing the mops", lineDry: (m) => `Drying the mops${m ? ` · ${m} left` : ""}`, lineEmpty: "The dock is emptying the robot",
       lineErr: (e) => `The robot reports: ${e}`, lineWater: "Refill the clean water tank in the dock", lineOff: "The robot does not answer",
-      dockDetail: (b, l) => `Battery ${b}%${l ? ` · last clean ${l}` : ""}`, partsOk: "ok", partsLow: (n, p) => `${n} ${p}%`,
+      dockDetail: (b, l) => `Battery ${b}%${l ? ` · cleaned ${l}` : ""}`, partsOk: "ok", partsAll: "all ok", geniusSub: "the robot picks how to clean each room", deepSub: "more passes, slower", geniusModes: "CleanGenius modes", partsLow: (n, p) => `${n} ${p}%`,
       partNames: { main_brush_left: "brush", side_brush_left: "side brush", filter_left: "filter", sensor_dirty_left: "sensors", wheel_dirty_left: "wheels" },
       homeClean: (r) => `Robot${r ? ` in ${r}` : " cleaning"}`, homePause: "Robot paused", homeBack: "Robot going back", homeWash: "Robot washing mops", homeErr: "Robot error", homeWater: "Robot out of water",
       noGeniusMode: "CleanGenius modes appear when it is on.", detailsHint: "Map and all settings in «Details ›».",
@@ -655,7 +655,7 @@
       paused: "In pausa", done: "Finita", error: "Errore", run: "Lava",
       phases: ["Pesa", "Lava", "Risciacqua", "Centrifuga"],
       prog: "Programma", temp: "Temperatura", spinL: "Centrifuga", delayL: "Partenza", load: "Bucato", tempSpin: "Temp. · giri", energy: "Energia",
-      cold: "Freddo", noSpin: "No", rpm: "giri", now: "subito", inT: (t) => `tra ${t}`, more: "Altri…",
+      cold: "Freddo", noSpin: "No", rpm: "giri", remoteShort: "Remote spento sulla lavatrice", endL: "Fine", startL: "Partenza", lastW: "Ultimo lavaggio", doneL: "Finita", now: "subito", inT: (t) => `tra ${t}`, more: "Altri…",
       start: "Avvia", pause: "Pausa", resume: "Riprendi", stop: "Ferma",
       offLine: "Spenta: accendila per vedere programma e comandi", offHint: "Accendila per scegliere il programma", left: (t) => `mancano ${t}`, endsAt: (t) => `finisce alle ${t}`, doneAt: (t) => `alle ${t}`,
       detailRun: (ph, t) => `${ph} · mancano ${t}`, detailRinse: (n, m, t) => `Risciacquo ${n} di ${m} · ${t}`, detailDone: (t) => `Finita alle ${t} · da svuotare`,
@@ -669,7 +669,7 @@
       paused: "Paused", done: "Done", error: "Error", run: "Washing",
       phases: ["Weigh", "Wash", "Rinse", "Spin"],
       prog: "Program", temp: "Temperature", spinL: "Spin", delayL: "Start", load: "Load", tempSpin: "Temp · rpm", energy: "Energy",
-      cold: "Cold", noSpin: "No", rpm: "rpm", now: "now", inT: (t) => `in ${t}`, more: "More…",
+      cold: "Cold", noSpin: "No", rpm: "rpm", remoteShort: "Remote off on the washer", endL: "Ends", startL: "Start", lastW: "Last wash", doneL: "Done", now: "now", inT: (t) => `in ${t}`, more: "More…",
       start: "Start", pause: "Pause", resume: "Resume", stop: "Stop",
       offLine: "Off: turn it on to see program and controls", offHint: "Turn it on to pick a program", left: (t) => `${t} left`, endsAt: (t) => `ends at ${t}`, doneAt: (t) => `at ${t}`,
       detailRun: (ph, t) => `${ph} · ${t} left`, detailRinse: (n, m, t) => `Rinse ${n} of ${m} · ${t}`, detailDone: (t) => `Done at ${t} · unload it`,
@@ -2094,6 +2094,49 @@
 .bh .t .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chev{flex:none;width:18px;text-align:center;color:var(--gh-mut);font-size:13px}
 .ban.mini{padding:10px 12px}
+/* pillola di stato a larghezza minima fissa e freccia sempre al suo posto: tutte le card allineate */
+.bh>.st{min-width:78px;box-sizing:border-box;text-align:center;flex:none}
+/* frigo aperto */
+.autob{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:16px;background:var(--a-chip)}
+.autob b{font-size:14px}
+.autob small{display:block;font-size:12px;color:var(--gh-mut);margin-top:1px}
+.zstep.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.zstep.two button{width:auto}
+.frow{display:flex;flex-direction:column;gap:6px;min-width:0}
+.frow>label{font-size:12px;font-weight:600;color:var(--gh-mut)}
+.modes.wrap{flex-wrap:wrap;overflow:visible}
+.modes.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+.modes.grid3 button{height:auto;min-height:34px;padding:5px 6px;white-space:normal;line-height:1.15;border-radius:12px}
+.g2b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bx{background:var(--a-chip);border-radius:16px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.bx small{font-size:12px;color:var(--gh-mut);font-weight:600;display:flex;justify-content:space-between;gap:6px;min-width:0}
+.bx small i{font-style:normal;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bx small i.low{color:var(--a-red);font-weight:600}
+.bx b{font-size:26px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bx b.txt{font-size:17px;font-weight:600;letter-spacing:0;line-height:1.3}
+.bx b.pend{color:var(--c)}
+.bx b sub{font-size:13px;font-weight:500;color:var(--gh-mut);vertical-align:baseline;margin-left:3px;letter-spacing:0}
+.bstep{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.bstep button,.bpick{height:30px;border-radius:10px;border:0;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);font-size:17px;font-weight:600;font-family:inherit;cursor:pointer}
+.bpick{font-size:12.5px;margin-top:auto;width:100%}
+.bpick[aria-expanded="true"]{background:color-mix(in srgb,var(--c) 26%,transparent)}
+.bigacts{display:flex;gap:8px}
+.bigacts button{flex:1;height:44px;border-radius:14px;border:0;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.bigacts button.stop{color:var(--a-red);background:color-mix(in srgb,var(--a-red) 14%,transparent)}
+.bigacts button.plain{background:var(--a-chip);color:var(--gh-fg)}
+.heat{display:flex;flex-direction:column;gap:5px}
+.heat small{font-size:12px;color:var(--gh-mut);display:flex;justify-content:space-between;gap:8px}
+.sc{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.sc svg{width:16px;height:16px;flex:none}
+.sc.on{color:var(--gh-ok)}
+.modes.grid2{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+.modes.grid2 button,.modes.wrap button{height:auto;min-height:32px;padding:5px 10px;white-space:normal;line-height:1.15}
+.modes.grid2 button{border-radius:12px}
+.autob.dual{flex-direction:column;align-items:stretch;gap:10px}
+.arow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.arow.sub{padding-top:10px;border-top:1px solid var(--a-line)}
+.oggi{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--gh-mut);padding-top:8px;border-top:1px solid var(--a-line);min-width:0}
+.oggi b{color:var(--gh-fg);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .st.deg{font-size:15px;font-variant-numeric:tabular-nums;padding:3px 10px}
 .acts button.go{color:var(--gh-heat);background:color-mix(in srgb,var(--gh-heat) 16%,transparent)}
 button{-webkit-tap-highlight-color:transparent;transition:transform .12s}
@@ -2120,15 +2163,16 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
   class GlassAppliancesCard extends HTMLElement {
     setConfig(config) {
       if (!config || !(hasOven(config) || hasFridge(config) || hasRobot(config) || hasWasher(config))) throw new Error("oven_prefix, fridge_prefix, washer_prefix or robot_entity is required");
-      if (this._wopen == null) { try { this._wopen = localStorage.getItem("glass-appliances:open:washer") === "1"; } catch (_e) { this._wopen = false; } }
-      if (this._ropen == null) { try { this._ropen = localStorage.getItem("glass-appliances:open:robot") === "1"; } catch (_e) { this._ropen = false; } }
+      /* le card partono sempre chiuse (niente memoria fra un'apertura e l'altra del pop-up) */
+      this._wopen = this._wopen || false;
+      this._ropen = this._ropen || false;
       this._rsel = this._rsel || [];
-      if (this._fopen == null) { try { this._fopen = localStorage.getItem("glass-appliances:open:fridge") === "1"; } catch (_e) { this._fopen = false; } }
+      this._fopen = this._fopen || false;
       this._scrolls = this._scrolls || {};
       this._config = { door_alert_minutes: 1, oven_max_temp: 250, ...config };
       if (!this.shadowRoot) this.attachShadow({ mode: "open" });
       this._cav = this._cav || "up";
-      if (this._open == null) { try { this._open = localStorage.getItem("glass-appliances:open") === "1"; } catch (_e) { this._open = false; } }
+      this._open = this._open || false;
       this._pend = this._pend || {};
       this._sig = "";
       this._render();
@@ -2136,7 +2180,36 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
     set hass(h) { this._hass = h; this._render(); }
     getCardSize() { return 6; }
     getGridOptions() { return { columns: "full", rows: "auto" }; }
-    disconnectedCallback() { clearTimeout(this._wakeT); }
+    /* ogni cambio di indirizzo (apertura o chiusura del pop-up, cambio di vista) richiude tutte le card */
+    connectedCallback() {
+      if (!this._onNav) this._onNav = () => {
+        if (!(this._open || this._fopen || this._wopen || this._ropen)) return;
+        this._open = this._fopen = this._wopen = this._ropen = this._swpick = this._sopick = false;
+        this._sig = ""; this._render();
+      };
+      ["location-changed", "popstate", "hashchange"].forEach((ev) => window.addEventListener(ev, this._onNav));
+      this._onNav();
+    }
+    disconnectedCallback() {
+      clearTimeout(this._wakeT);
+      if (this._onNav) ["location-changed", "popstate", "hashchange"].forEach((ev) => window.removeEventListener(ev, this._onNav));
+    }
+
+    /* Smart Control del forno: appena acceso il forno manda per qualche secondo un «spento» finto e poi torna
+       acceso da solo (visto il 28/11 e il 04/12): uno «spento» arrivato entro 30 s dall'accensione si mostra
+       solo se dura più di 20 s */
+    _scOff(id) {
+      const s = this._hass?.states[id];
+      if (!s) return false;
+      const t = Date.parse(s.last_changed);
+      if (s.state === "on") { this._scOnAt = t; return false; }
+      if (s.state !== "off") return false;
+      const wait = this._scOnAt && t - this._scOnAt < 30000 ? t + 20000 - Date.now() : 0;
+      if (wait <= 0) return true;
+      clearTimeout(this._scT);
+      this._scT = setTimeout(() => { this._sig = ""; this._render(); }, wait + 200);
+      return false;
+    }
 
     /* ---------- lucchetto ---------- */
     _isLocked(k) {
@@ -2201,7 +2274,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const now = Date.now();
       const ids = hasOven(c) ? ovenIds(c, false) : {}, lids = hasOven(c) ? ovenIds(c, true) : {}, fids = hasFridge(c) ? fridgeIds(c) : {}, rids = hasRobot(c) ? robotIds(c) : {}, wids = hasWasher(c) ? washerIds(c) : {};
       this._prepPend(h, c, now);
-      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._wopen + !!this._wmore + this._rsel.join() + ["oven", "fridge", "robot", "washer"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids), ...Object.values(wids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
+      const sig = (h.themes?.darkMode ? "d" : "l") + this._cav + this._open + this._fopen + this._ropen + this._wopen + !!this._wmore + !!this._swpick + !!this._sopick + this._rsel.join() + ["oven", "fridge", "robot", "washer"].map((k) => this._isLocked(k)).join() + (this._err || "") + (this._ferr || "") + (this._fmsg || "") + Math.floor(now / 60000) + JSON.stringify(Object.entries(this._pend).map(([k, p]) => [k, p.v])) + [...Object.values(ids), ...Object.values(lids), ...Object.values(fids), ...Object.values(rids), ...Object.values(wids)].map((id) => { const s = h.states[id]; return s ? s.state + "/" + s.last_changed : "-"; }).join("|") + (rids.vac ? JSON.stringify([h.states[rids.vac]?.attributes.cleaning_progress, h.states[rids.vac]?.attributes.current_segment, h.states[rids.vac]?.attributes.cleaned_area, h.states[rids.vac]?.attributes.battery]) : "");
       if (sig === this._sig) return;
       this._sig = sig;
       this._renderBody(h, c, now);
@@ -2265,7 +2338,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       /* da spenta non c'è niente da aprire: riga chiusa, senza freccia */
       const open = !!this._wopen && !w.offline;
       const name = esc(c.washer_name || T.washer);
-      const head = `<div class="bh tog" data-wtoggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(w.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${w.alert && !open ? " alert" : ""}">${esc(w.detail)}</div></div><span class="st${w.alert ? " alert" : ""}" style="--c:${w.color}">${esc(w.chip)}</span>${w.offline ? "" : `<span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span>`}</div>`;
+      const head = `<div class="bh tog" data-wtoggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(w.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${w.alert && !open ? " alert" : ""}">${esc(w.detail)}</div></div><span class="st${w.alert ? " alert" : ""}" style="--c:${w.color}">${esc(w.chip)}</span><span class="chev" aria-hidden="true">${w.offline ? "" : open ? "▴" : "▾"}</span></div>`;
       if (!open) return `<div class="ban mini${w.alert ? " alert" : ""}" style="--c:${w.color}">${head}</div>`;
       if (w.offline) return `<div class="ban" style="--c:${w.color}">${head}<div class="v note">${esc(T.offLine)}</div></div>`;
       /* senza «Remote» sulla lavatrice i comandi dall'app non vanno: grigi e non toccabili, con l'avviso al posto del lucchetto */
@@ -2273,40 +2346,63 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const noRemote = !w.remote && ctl;
       const dis = !w.remote || this._isLocked("washer") ? " disabled" : "";
       /* finita o in errore non ci sono comandi: niente lucchetto né avviso */
-      const top = !ctl ? "" : noRemote ? `<div class="warn">${esc(T.remoteOff)}</div>` : this._lockRow("washer", false);
-      let body;
-      if (w.running || w.k === "done" || w.k === "error") {
-        const big = w.k === "done" ? `<div class="big"><b>${esc(T.done)}</b><span>${esc(T.doneAt(w.doneAt))}</span></div>`
-          : w.k === "error" ? `<div class="v alert">${esc(w.detail)}</div>`
-          : `<div class="big"><b>${esc(w.leftTxt || "—")}</b><span>${esc(w.k === "paused" ? T.paused : w.end ? T.endsAt(w.end) : "")}</span></div>`;
-        const phases = w.k === "error" ? "" : `<div class="phases">${T.phases.map((n, i) => `<div class="${i < w.phIdx ? "done" : i === w.phIdx ? "now" : ""}"><i></i><small>${esc(n)}</small></div>`).join("")}</div>`;
-        const showE = w.k === "done" && w.energy;
-        const facts = `<div class="facts"><div><small>${esc(T.prog)}</small><span>${esc(w.prog && !BAD.includes(w.prog) ? w.prog : "–")}</span></div><div><small>${esc(T.tempSpin)}</small><span>${esc([w.tempTxt, w.spinTxt].filter(Boolean).join(" · ") || "–")}</span></div><div><small>${esc(showE ? T.energy : T.load)}</small><span>${showE ? `${String(w.energy).replace(".", ",")} kWh` : w.weight ? `${w.weight} kg` : "–"}</span></div></div>`;
-        const acts = w.running ? `<div class="acts">${w.k === "paused" ? `<button class="go wa" data-wact="resume"${dis}>${esc(T.resume)}</button>` : `<button data-wact="pause"${dis}>${esc(T.pause)}</button>`}<button data-wact="stop"${dis}>${esc(T.stop)}</button></div>` : "";
-        body = big + phases + facts + acts;
-      } else {
-        /* accesa e ferma (o programmata): programma, temperatura, giri, partenza; ogni scelta va subito alla lavatrice */
-        const P = this._pend;
-        const sp = h.states[ids.sprog], opts = sp?.attributes.options || [];
-        const curP = P.wprog?.v ?? sp?.state, curT = P.wtemp?.v ?? h.states[ids.stemp]?.state, curS = P.wspin?.v ?? h.states[ids.sspin]?.state;
-        const favSrc = Array.isArray(c.washer_programs) && c.washer_programs.length ? c.washer_programs : WASHER_FAV;
-        const fav = favSrc.filter((o) => opts.includes(o));
-        const progs = this._wmore ? [...fav, ...opts.filter((o) => !fav.includes(o))] : (BAD.includes(curP) || fav.includes(curP) ? fav : [curP, ...fav]);
-        const chips = (row, items, cur, attr, fmt, extra = "") => `<div class="modes" data-row="${row}">${items.map((o) => `<button ${attr}="${esc(o)}" class="bl" aria-pressed="${o === cur}"${dis}>${esc(fmt(o))}</button>`).join("")}${extra}</div>`;
-        const temps = h.states[ids.stemp]?.attributes.options || [], spins = h.states[ids.sspin]?.attributes.options || [];
+      const rIco = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3C7.8 3 4 4.6 1.2 7.3L12 21 22.8 7.3C20 4.6 16.2 3 12 3m0 2c3 0 5.8 1 8 2.7l-8 10.1-8-10.1C6.2 6 9 5 12 5Z"/></svg>';
+      const top = !ctl ? "" : noRemote ? `<div class="lockrow"><span class="sc">${rIco}${esc(T.remoteShort)}</span></div>` : this._lockRow("washer", false);
+      const A = astr(h), P = this._pend;
+      const busy = w.running || w.k === "done" || w.k === "error";
+      const sp = h.states[ids.sprog], opts = sp?.attributes.options || [];
+      const curP = busy ? w.prog : (P.wprog?.v ?? sp?.state);
+      const temps = h.states[ids.stemp]?.attributes.options || [], spins = h.states[ids.sspin]?.attributes.options || [];
+      const curT = P.wtemp?.v ?? h.states[ids.stemp]?.state, curS = P.wspin?.v ?? h.states[ids.sspin]?.state;
+      /* − e + passano all'opzione vera precedente o successiva; durante il lavaggio non si cambiano */
+      const near = (list, cur, d) => { const i = list.indexOf(cur), j = i + d; return i >= 0 && j >= 0 && j < list.length ? list[j] : null; };
+      const steps = (attr, list, cur) => { const a = near(list, cur, -1), b = near(list, cur, 1); const off = (x) => (!x || busy || dis ? " disabled" : ""); return `<div class="bstep"><button ${attr}="${esc(a ?? "")}" aria-label="−"${off(a)}>−</button><button ${attr}="${esc(b ?? "")}" aria-label="+"${off(b)}>+</button></div>`; };
+      const tTxt = busy ? (w.tempTxt || "–") : BAD.includes(curT) || curT == null ? "–" : curT === "0" ? T.cold : `${curT}°`;
+      const sV = busy ? w.spinV : curS;
+      const sTxt = BAD.includes(sV) || sV == null ? "–" : sV === "0" ? T.noSpin : sV;
+      const progTxt = curP && !BAD.includes(curP) ? curP : "–";
+      const favSrc = Array.isArray(c.washer_programs) && c.washer_programs.length ? c.washer_programs : WASHER_FAV;
+      const fav = favSrc.filter((o) => opts.includes(o));
+      const progs = this._wmore ? [...fav, ...opts.filter((o) => !fav.includes(o))] : (BAD.includes(curP) || fav.includes(curP) ? fav : [curP, ...fav]);
+      const boxP = `<div class="bx" style="--c:var(--gh-blue)"><small>${esc(T.prog)}</small><b class="txt">${esc(progTxt)}</b>${busy || !opts.length ? "" : `<button class="bpick" data-swpick aria-expanded="${!!this._swpick}"${dis}>${esc(A.change)} ▾</button>`}</div>`;
+      let boxE;
+      if (w.k === "done") boxE = `<div class="bx"><small>${esc(T.doneL)}</small><b>${esc(w.doneAt || "–")}</b></div>`;
+      else if (busy) boxE = `<div class="bx"><small><span>${esc(T.endL)}</span><i>${esc(w.k === "paused" ? T.paused : w.leftTxt ? T.left(w.leftTxt) : "")}</i></small><b>${esc(w.end || "–")}</b></div>`;
+      else {
         const dly = h.states[ids.delay], pd = P.wdelay, dv = pd ? pd.v : num(h, ids.delay) || 0;
-        body = `${opts.length ? `<div class="row2"><label>${esc(T.prog)}</label>${chips("wp", progs, curP, "data-wprog", (o) => o, this._wmore || opts.length <= fav.length ? "" : `<button data-wmore${dis}>${esc(T.more)}</button>`)}</div>` : ""}
-          ${temps.length ? `<div class="row2"><label>${esc(T.temp)}</label>${chips("wt", temps, curT, "data-wtemp", (o) => (o === "0" ? T.cold : `${o}°`))}</div>` : ""}
-          ${spins.length ? `<div class="row2"><label>${esc(T.spinL)}</label>${chips("ws", spins, curS, "data-wspin", (o) => (o === "0" ? T.noSpin : o))}</div>` : ""}
-          ${dly ? `<div class="row2"><label>${esc(T.delayL)}</label><div class="step"><button data-wdelay="-1" aria-label="−30 min"${dis}>−</button><output class="${pd ? "pend" : ""}">${esc(dv ? T.inT(astr(h).min(dv)) : T.now)}</output><button data-wdelay="1" aria-label="+30 min"${dis}>+</button></div></div>` : ""}
-          <div class="acts"><button class="go wa" data-wact="start"${dis}>${esc(T.start)}</button></div>`;
+        boxE = dly ? `<div class="bx" style="--c:var(--gh-blue)"><small>${esc(T.startL)}</small><b class="txt${pd ? " pend" : ""}">${esc(dv ? T.inT(A.min(dv)) : T.now)}</b><div class="bstep"><button data-wdelay="-1" aria-label="−30 min"${dis}>−</button><button data-wdelay="1" aria-label="+30 min"${dis}>+</button></div></div>`
+          : `<div class="bx"><small>${esc(T.endL)}</small><b>${esc(w.leftTxt || "–")}</b></div>`;
       }
+      const boxT = `<div class="bx" style="--c:var(--gh-blue)"><small>${esc(T.temp)}</small><b class="${P.wtemp ? "pend" : ""}">${esc(tTxt)}</b>${steps("data-wtemp", temps, curT)}</div>`;
+      const boxS = `<div class="bx" style="--c:var(--gh-blue)"><small>${esc(T.spinL)}</small><b class="${P.wspin ? "pend" : ""}">${esc(sTxt)}${sTxt !== "–" && sV !== "0" ? `<sub>${esc(T.rpm)}</sub>` : ""}</b>${steps("data-wspin", spins, curS)}</div>`;
+      const picker = !busy && this._swpick ? `<div class="modes wrap" data-row="wp">${progs.map((o) => `<button data-wprog="${esc(o)}" class="bl" aria-pressed="${o === curP}"${dis}>${esc(o)}</button>`).join("")}${this._wmore || opts.length <= fav.length ? "" : `<button data-wmore${dis}>${esc(T.more)}</button>`}</div>` : "";
+      const phases = w.running || w.k === "done" ? `<div class="phases">${T.phases.map((n, i) => `<div class="${i < w.phIdx ? "done" : i === w.phIdx ? "now" : ""}"><i></i><small>${esc(n)}</small></div>`).join("")}</div>` : "";
+      const acts = w.running ? `<div class="bigacts" style="--c:var(--gh-blue)">${w.k === "paused" ? `<button data-wact="resume"${dis}>${esc(T.resume)}</button>` : `<button data-wact="pause"${dis}>${esc(T.pause)}</button>`}<button class="stop" data-wact="stop"${dis}>${esc(T.stop)}</button></div>`
+        : busy ? "" : `<div class="bigacts" style="--c:var(--gh-blue)"><button data-wact="start"${dis}>${esc(T.start)}</button></div>`;
+      /* in fondo l'ultimo lavaggio finito (storico 7 giorni) */
+      const hist = this._hist("washer-s", [ids.state, ids.prog], 168);
+      const sh = hist?.[ids.state] || [];
+      let last = null;
+      for (let i = sh.length - 1; i >= 0 && !last; i--) {
+        if (sh[i].s !== "finished") continue;
+        const end = (sh[i].lc ?? sh[i].lu) * 1000;
+        let start = null;
+        for (let j = i - 1; j >= 0; j--) { if (sh[j].s === "running") start = (sh[j].lc ?? sh[j].lu) * 1000; else if (start != null) break; }
+        const ph = (hist?.[ids.prog] || []).filter((x) => !BAD.includes(x.s) && (x.lc ?? x.lu) * 1000 <= end + 300000);
+        last = { end, start, prog: ph.length ? ph[ph.length - 1].s : "" };
+      }
+      const hm = (t) => new Date(t).toLocaleTimeString(h.locale?.language || h.language || "it", { hour: "2-digit", minute: "2-digit" });
+      const oggi = last && !(w.k === "done") ? `<div class="oggi"><span>${esc(T.lastW)}</span><b>${esc([last.start ? `${this._when(last.start)} → ${hm(last.end)}` : this._when(last.end), last.prog].filter(Boolean).join(" · "))}</b></div>` : "";
       return `<div class="ban${w.alert ? " alert" : ""}${noRemote ? " noremote" : ""}" style="--c:${w.color}">
         ${head}
         ${top}
-        ${body}
+        ${w.k === "error" ? `<div class="v alert">${esc(w.detail)}</div>` : ""}
+        ${phases}
+        <div class="g2b">${boxP}${boxE}${boxT}${boxS}</div>
+        ${picker}
         ${this._werr ? `<div class="v alert">${esc(this._werr)}</div>` : ""}
-        <div class="v note">${esc(T.detailsHint)}</div>
+        ${acts}
+        ${oggi}
       </div>`;
     }
 
@@ -2317,7 +2413,6 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       root.querySelectorAll("[data-wtoggle]").forEach((el) => {
         const go = () => {
           this._wopen = !this._wopen;
-          try { localStorage.setItem("glass-appliances:open:washer", this._wopen ? "1" : ""); } catch (_e) { /* niente memoria */ }
           rerender();
         };
         el.addEventListener("click", go);
@@ -2330,9 +2425,10 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         this._call("select", "select_option", { entity_id: id, option });
         rerender();
       };
-      root.querySelectorAll("[data-wprog]").forEach((b) => b.addEventListener("click", () => pick("wprog", ids.sprog, b.dataset.wprog)));
-      root.querySelectorAll("[data-wtemp]").forEach((b) => b.addEventListener("click", () => pick("wtemp", ids.stemp, b.dataset.wtemp)));
-      root.querySelectorAll("[data-wspin]").forEach((b) => b.addEventListener("click", () => pick("wspin", ids.sspin, b.dataset.wspin)));
+      root.querySelectorAll("[data-wprog]").forEach((b) => b.addEventListener("click", () => { this._swpick = false; pick("wprog", ids.sprog, b.dataset.wprog); }));
+      root.querySelectorAll("[data-swpick]").forEach((b) => b.addEventListener("click", () => { this._swpick = !this._swpick; this._touchUnlock(); rerender(); }));
+      root.querySelectorAll("[data-wtemp]").forEach((b) => b.addEventListener("click", () => b.dataset.wtemp && pick("wtemp", ids.stemp, b.dataset.wtemp)));
+      root.querySelectorAll("[data-wspin]").forEach((b) => b.addEventListener("click", () => b.dataset.wspin && pick("wspin", ids.sspin, b.dataset.wspin)));
       root.querySelectorAll("[data-wmore]").forEach((b) => b.addEventListener("click", () => { this._wmore = true; this._touchUnlock(); rerender(); }));
       root.querySelectorAll("[data-wdelay]").forEach((b) => b.addEventListener("click", () => {
         const st = h.states[ids.delay], step = Number(st?.attributes.step) || 30;
@@ -2360,34 +2456,33 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const dis = r.offline || locked ? " disabled" : "";
       const sel = this._rsel;
       const btn = (attr, v, label, on, cls = "") => `<button ${attr}="${esc(v)}" class="${cls}" aria-pressed="${on}"${dis}>${esc(label)}</button>`;
-      const where = r.running ? "" : `<div class="row2"><label>${esc(T.where)}</label><div class="modes" data-row="rw">${btn("data-rall", "1", T.whole, sel.length === 0, "bl")}${r.zones.map((z, i) => btn("data-rzone", i, z.name, z.rooms.every((id) => sel.includes(id)), "zone-chip")).join("")}${r.rooms.map((x) => btn("data-rroom", x.id, x.name, sel.includes(x.id), "bl")).join("")}</div></div>`;
+      /* dove: zone contornate in alto, sotto tutte le stanze a capo (niente riga che scorre) */
+      const where = r.running ? "" : `<div class="frow"><label>${esc(T.where)}</label><div class="modes wrap" data-row="rw">${btn("data-rall", "1", T.whole, sel.length === 0, "bl")}${r.zones.map((z, i) => btn("data-rzone", i, z.name, z.rooms.every((id) => sel.includes(id)), "zone-chip")).join("")}</div><div class="modes wrap" data-row="rr">${r.rooms.map((x) => btn("data-rroom", x.id, x.name, sel.includes(x.id), "bl")).join("")}</div></div>`;
       /* con CleanGenius spento il robot non elenca le sue modalità: si usano quelle note */
       const gOpts = r.gmodeOpts.length ? r.gmodeOpts : Object.keys(T.gmodes);
       const gCur = r.gmode && gOpts.includes(r.gmode) ? r.gmode : gOpts[0];
-      const sub = r.genius
-        ? `<div class="row2"><label></label><div class="modes" data-row="rg">${gOpts.map((o) => btn("data-rgmode", o, T.gmodes[o] || o, o === gCur, "bl")).join("")}</div></div>
-          <div class="row2"><label></label><div class="tgl-row"><span>${esc(T.deep)}</span><button data-rdeep class="tgl" role="switch" aria-checked="${r.deep}" aria-label="${esc(T.deep)}"${dis}><i></i></button></div></div>`
-        : `<div class="row2"><label></label><div class="modes" data-row="rc">${r.cmodeOpts.map((o) => btn("data-rcmode", o, T.cmodes[o] || o, o === r.cmode, "bl")).join("")}</div></div>`;
-      /* mentre pulisce la modalità non si cambia: si mostra quella in uso */
       const modeTxt = r.genius
         ? [T.genius, T.gmodes[r.gmode] || "", r.deep ? T.deep : ""].filter(Boolean).join(" · ")
         : [T.custom, T.cmodes[r.cmode] || ""].filter(Boolean).join(" · ");
+      /* CleanGenius come Auto-Set del frigo: interruttore, sotto Pulizia profonda; poi le modalità di quel modo */
+      const modes = r.modeRO
+        ? `<div class="frow"><label>${esc(T.mode)}</label><div class="ro">${esc(modeTxt)}</div></div>`
+        : `<div class="autob dual"><div class="arow"><div><b>${esc(T.genius)}</b><small>${esc(T.geniusSub)}</small></div><button class="tgl" role="switch" aria-checked="${r.genius}" aria-label="${esc(T.genius)}" data-rgen="${r.genius ? "0" : "1"}"${dis}><i></i></button></div>${r.genius ? `<div class="arow sub"><div><b>${esc(T.deep)}</b><small>${esc(T.deepSub)}</small></div><button data-rdeep class="tgl" role="switch" aria-checked="${r.deep}" aria-label="${esc(T.deep)}"${dis}><i></i></button></div>` : ""}</div>
+        <div class="frow"><label>${esc(r.genius ? T.geniusModes : T.mode)}</label><div class="modes grid2" data-row="${r.genius ? "rg" : "rc"}">${r.genius ? gOpts.map((o) => btn("data-rgmode", o, T.gmodes[o] || o, o === gCur, "bl")).join("") : r.cmodeOpts.map((o) => btn("data-rcmode", o, T.cmodes[o] || o, o === r.cmode, "bl")).join("")}</div></div>`;
       const acts = r.running
-        ? `${r.k === "paused" ? `<button class="go rb" data-ract="resume"${dis}>${esc(T.resume)}</button>` : `<button data-ract="pause"${dis}>${esc(T.pause)}</button>`}<button data-ract="home"${dis}>${esc(T.home)}</button><button data-ract="stop"${dis}>${esc(T.stop)}</button>`
-        : `<button class="go rb" data-ract="start"${dis}>${esc(T.start)}</button>${this._hass.states[r.ids.empty] ? `<button data-ract="empty"${dis}>${esc(T.empty)}</button>` : ""}${this._hass.states[r.ids.dry] ? `<button data-ract="dry"${dis}>${esc(T.dry)}</button>` : ""}`;
-      const parts = r.worst ? (r.worst[1] < 10 ? T.partsLow(T.partNames[r.worst[0]], r.worst[1]) : `${T.partsOk} (${r.worst[1]}%+)`) : "–";
+        ? `${r.k === "paused" ? `<button data-ract="resume"${dis}>${esc(T.resume)}</button>` : `<button data-ract="pause"${dis}>${esc(T.pause)}</button>`}<button class="plain" data-ract="home"${dis}>${esc(T.home)}</button>`
+        : `<button data-ract="start"${dis}>${esc(T.start)}</button>`;
+      const low = r.worst && r.worst[1] < 10;
       return `<div class="ban${r.alert ? " alert" : ""}" style="--c:${r.color}">
         ${head}
         ${this._lockRow("robot", r.offline)}
         ${r.line ? `<div class="v${r.alert ? " alert" : ""}">${esc(r.line)}</div>` : ""}
         ${r.running && r.k !== "washing" ? `<div class="bar"><i style="width:${Math.round(r.prog)}%"></i></div>` : ""}
-        <div class="facts"><div><small>${esc(T.battery)}</small><span>${r.bat != null ? `${r.bat}%` : "–"}</span></div><div><small>${esc(T.last)}</small><span>${esc(r.lastTxt || "–")}</span></div><div><small>${esc(T.parts)}</small><span class="${r.worst && r.worst[1] < 10 ? "low" : ""}">${esc(parts)}</span></div></div>
+        <div class="g2b"><div class="bx"><small>${esc(T.battery)}</small><b>${r.bat != null ? `${r.bat}%` : "–"}</b></div><div class="bx"><small><span>${esc(T.parts)}</span><i class="${low ? "low" : ""}">${esc(r.worst ? (low ? T.partNames[r.worst[0]] : T.partsAll) : "")}</i></small><b>${r.worst ? `${r.worst[1]}%` : "–"}</b></div></div>
         ${where}
-        ${r.modeRO ? `<div class="row2"><label>${esc(T.mode)}</label><div class="ro">${esc(modeTxt)}</div></div>` : `<div class="row2"><label>${esc(T.mode)}</label><div class="seg2"><button data-rgen="1" aria-pressed="${r.genius}"${dis}>${esc(T.genius)}</button><button data-rgen="0" aria-pressed="${!r.genius}"${dis}>${esc(T.custom)}</button></div></div>
-        ${sub}`}
+        ${modes}
         ${this._rerr ? `<div class="v alert">${esc(this._rerr)}</div>` : ""}
-        <div class="acts">${acts}</div>
-        <div class="v note">${esc(T.detailsHint)}</div>
+        <div class="bigacts" style="--c:var(--gh-blue)">${acts}</div>
       </div>`;
     }
 
@@ -2398,7 +2493,6 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       root.querySelectorAll("[data-rtoggle]").forEach((el) => {
         const go = () => {
           this._ropen = !this._ropen;
-          try { localStorage.setItem("glass-appliances:open:robot", this._ropen ? "1" : ""); } catch (_e) { /* niente memoria */ }
           rerender();
         };
         el.addEventListener("click", go);
@@ -2455,6 +2549,30 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       }));
     }
 
+    /* storico di HA (aperture del frigo, ultimo lavaggio): letto quando serve, al massimo ogni 10 minuti */
+    _hist(key, ids, hours) {
+      const H = (this._histC = this._histC || {}), e = H[key], h = this._hass;
+      if (e && (e.loading || Date.now() - e.t < 600000)) return e.data;
+      const list = ids.filter((id) => id && h.states[id]);
+      if (!list.length || !h.callWS) return null;
+      H[key] = { loading: true, t: Date.now(), data: e?.data };
+      h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - hours * 3600000).toISOString(), entity_ids: list, minimal_response: true, no_attributes: true, significant_changes_only: false })
+        .then((r) => { H[key] = { t: Date.now(), data: r || {} }; })
+        .catch(() => { H[key] = { t: Date.now(), data: e?.data || null }; })
+        .finally(() => { this._sig = ""; this._render(); });
+      return e?.data || null;
+    }
+    _when(t) {
+      const h = this._hass, D = dstr(h), lang = h.locale?.language || h.language || "it";
+      const d = new Date(t), now = new Date();
+      const hm = d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((day(now) - day(d)) / 86400000);
+      if (diff <= 0) return D.at(hm);
+      if (diff === 1) return D.yesterday(hm);
+      return `${d.toLocaleDateString(lang, { weekday: "short" })} ${hm}`;
+    }
+
     /* ---------- frigo ---------- */
     _fridge(f) {
       const h = this._hass, c = this._config, T = f.T;
@@ -2466,7 +2584,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (f.late) detail = T.doorLate(f.late.name, ageTxt(f.late.age));
       else if (f.hasErr) detail = `${T.error} ${f.err}`;
       else if (f.offline) detail = T.offLine;
-      else detail = open ? T.zone(T.zones[f.zone] || f.zone || "–") : T.line(degTxt(f.set1), degTxt(f.set2));
+      else detail = T.line(degTxt(f.set1), degTxt(f.set2));
       const doorIco = f.anyOpen && (open || !f.late) ? `<span class="door${f.late ? " late" : ""}" title="${esc(T.doorNames[0])}">${SVG_DOOR}</span>` : "";
       const head = `<div class="bh tog" data-ftoggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(f.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${f.alert && !open ? " alert" : ""}">${esc(detail)}</div></div>${doorIco}<span class="st${f.alert ? " alert" : ""}" style="--c:${f.color}">${esc(f.chip)}</span><span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></div>`;
       if (!open) return `<div class="ban mini${f.alert ? " alert" : ""}" style="--c:${f.color}">${head}</div>`;
@@ -2478,27 +2596,39 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       /* in Auto-Set e nelle altre modalità le temperature le regola il frigo: − e + spenti */
       const lock1 = f.mode !== "man", lock2 = f.fz !== "man";
       const fridgeOpen = f.doors.some((d) => d.k !== "door_f" && d.open), freezerOpen = f.doors.some((d) => d.k === "door_f" && d.open);
-      const zone = (label, v, key, col, isOpen, lock, why, pend) => `<div class="zone" style="--c:${col}"><small><span>${esc(label)}</span><i class="${isOpen ? "open" : ""}">${isOpen ? T.open : T.closed}</i></small><b class="${pend ? "pend" : ""}">${degTxt(v)}</b><div class="zstep"><button data-fset="${key}" data-d="-1" aria-label="−1 °C"${lock || dis ? " disabled" : ""}>−</button><span>${esc(lock ? why : T.set)}</span><button data-fset="${key}" data-d="1" aria-label="+1 °C"${lock || dis ? " disabled" : ""}>+</button></div></div>`;
-      const chips = (row, list, cur, attr) => `<div class="modes" data-row="${row}">${list.map(([k, n, cls]) => `<button ${attr}="${k}" class="${cls || ""}" aria-pressed="${k === cur}"${dis}>${esc(n)}</button>`).join("")}</div>`;
-      const fmodes = [["auto", T.auto], ["cool", T.cool + (f.coolKnown ? "" : ""), "ice"], ["holiday", T.holiday, "hol"], ["man", T.man]];
-      const fzmodes = [["auto", T.auto], ["sf", T.sf, "ice"], ["man", T.man]];
+      const D = dstr(h), A = astr(h);
+      /* come la scheda grande, senza disegno: Auto-Set, i due riquadri con la porta, Modalità, My Zone, Oggi */
+      const zone = (label, v, key, col, isOpen, lock, pend) => `<div class="zone" style="--c:${col}"><small><span>${esc(label)}</span><i class="${isOpen ? "open" : ""}">${isOpen ? T.open : T.closed}</i></small><b class="${pend ? "pend" : ""}">${degTxt(v)}</b><div class="zstep two"><button data-fset="${key}" data-d="-1" aria-label="−1 °C"${lock || dis ? " disabled" : ""}>−</button><button data-fset="${key}" data-d="1" aria-label="+1 °C"${lock || dis ? " disabled" : ""}>+</button></div></div>`;
+      const autoOn = f.mode === "auto";
+      /* modalità: grigie con Auto-Set; toccare quella accesa torna a Manuale */
+      const mbtn = (attr, k, n, cur, cls) => `<button ${attr}="${k === cur ? "man" : k}" class="${cls}" aria-pressed="${k === cur}"${autoOn || dis ? " disabled" : ""}>${esc(n)}</button>`;
       const zones = (f.zoneOpts.length ? f.zoneOpts : Object.keys(T.zones)).map((z) => [z, T.zones[z] || z]);
-      const presets = Object.keys(T.presetNames).filter((k) => h.states[f.ids[k]]).map((k) => [k, T.presetNames[k]]);
-      const doors = f.doors.map((d) => `<span class="${d.open ? "open" : ""}">${esc(d.name)}${d.open ? ` · ${esc(ageTxt(d.age))}` : ""}</span>`).join("");
+      const zoneCur = this._pend.fzone?.v ?? f.zone;
+      /* aperture da mezzanotte (storico 24 ore) */
+      const hist = this._hist("fridge", [f.ids.door_a, f.ids.door_b, f.ids.door_f], 24);
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      const opens = [];
+      [f.ids.door_a, f.ids.door_b, f.ids.door_f].forEach((id) => {
+        let at = null;
+        (hist?.[id] || []).forEach((x) => { const t = (x.lc ?? x.lu) * 1000; if (x.s === "on") at = t; else if (at != null) { opens.push({ at, dur: t - at }); at = null; } });
+        if (at != null) opens.push({ at, dur: Date.now() - at });
+      });
+      const today = opens.filter((o) => o.at >= midnight.getTime()).sort((a, b) => b.at - a.at);
+      const longest = Math.max(0, ...today.map((o) => o.dur));
+      const durTxt = (ms) => (ms < 60000 ? D.secs(Math.max(1, Math.round(ms / 1000))) : A.min(Math.round(ms / 60000)));
+      const oggi = hist ? `<div class="oggi"><span>${esc(`${D.today} · ${D.openings.toLowerCase()} ${today.length}`)}</span><b>${esc(today.length ? [D.lastOpen(this._when(today[0].at)), longest ? D.longest(durTxt(longest)) : ""].filter(Boolean).join(" · ") : D.none)}</b></div>` : "";
       return `<div class="ban${f.alert ? " alert" : ""}" style="--c:${f.color}">
         ${head}
         ${this._lockRow("fridge", f.offline)}
         ${f.late ? `<div class="v alert">${esc(T.doorLate(f.late.name, ageTxt(f.late.age)))}</div>` : ""}
         ${f.hasErr ? `<div class="v alert">${esc(T.errLine(f.err))}</div>` : ""}
         ${f.offline ? `<div class="v alert">${esc(T.offLine)}</div>` : ""}
-        <div class="zones">${zone(T.fridge, v1, "set1", "var(--gh-cool)", fridgeOpen, lock1, T[f.mode], ps1)}${zone(T.freezer, v2, "set2", "var(--gh-ice)", freezerOpen, lock2, f.fz === "sf" ? T.sf : T[f.fz], ps2)}</div>
-        <div class="row2"><label>${esc(T.fridge)}</label>${chips("fm", fmodes, f.mode, "data-fmode")}</div>
-        <div class="row2"><label>${esc(T.freezer)}</label>${chips("fz", fzmodes, f.fz, "data-fzmode")}</div>
-        ${zones.length ? `<div class="row2"><label>${esc(T.myzone)}</label>${chips("mz", zones, this._pend.fzone?.v ?? f.zone, "data-fzone")}</div>` : ""}
-        ${doors ? `<div class="row2"><label>${esc(T.doors)}</label><div class="doors">${doors}</div></div>` : ""}
-        ${presets.length ? `<div class="row2"><label>${esc(T.presets)}</label>${chips("fp", presets, "", "data-fpreset")}</div>` : ""}
+        <div class="autob"><div><b>${esc(T.auto)}</b><small>${esc(autoOn ? D.autoOn : D.autoOff)}</small></div><button class="tgl" role="switch" aria-checked="${autoOn}" aria-label="${esc(T.auto)}" data-fmode="${autoOn ? "man" : "auto"}"${dis}><i></i></button></div>
+        <div class="zones">${zone(T.fridge, v1, "set1", "var(--gh-cool)", fridgeOpen, lock1, ps1)}${zone(T.freezer, v2, "set2", "var(--gh-ice)", freezerOpen, lock2, ps2)}</div>
+        <div class="frow"><label>${esc(D.modes)}</label><div class="modes wrap" data-row="fm">${mbtn("data-fmode", "cool", T.cool, f.mode, "ice")}${mbtn("data-fzmode", "sf", T.sf, f.fz, "ice")}${mbtn("data-fmode", "holiday", T.holiday, f.mode, "hol")}</div></div>
+        ${zones.length ? `<div class="frow"><label>${esc(T.myzone)}</label><div class="modes grid3" data-row="mz">${zones.map(([k, n]) => `<button data-fzone="${esc(k)}" aria-pressed="${k === zoneCur}"${dis}>${esc(n)}</button>`).join("")}</div></div>` : ""}
         ${this._ferr ? `<div class="v alert">${esc(this._ferr)}</div>` : ""}
-        <div class="v note">${esc(this._fmsg || ((f.mode !== "man" || f.fz !== "man" ? T.lockNote + " " : "") + T.presetNote))}</div>
+        ${oggi}
       </div>`;
     }
 
@@ -2509,7 +2639,6 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       root.querySelectorAll("[data-ftoggle]").forEach((el) => {
         const go = () => {
           this._fopen = !this._fopen;
-          try { localStorage.setItem("glass-appliances:open:fridge", this._fopen ? "1" : ""); } catch (_e) { /* niente memoria */ }
           rerender();
         };
         el.addEventListener("click", go);
@@ -2593,7 +2722,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const light = h.states[m.ids.light];
       const lightOn = light?.state === "on";
       const lock = h.states[m.ids.lock]?.state === "on";
-      const remoteOff = h.states[m.ids.remote]?.state === "off";
+      const remoteOff = this._scOff(m.ids.remote);
       /* con Smart Control spento LocalThings manda lo stesso modalità/temperatura/timer e il forno li ignora:
          meglio non lasciarli toccare. Luce e Ferma funzionano sempre */
       /* lucchetto: anche Ferma resta bloccato (un tocco per sbaglio spegnerebbe la cottura); la luce no */
@@ -2621,25 +2750,33 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const chip = !open && v.on && v.temp != null && !m.alarm && !both ? `${Math.round(v.temp)}°` : m.st;
       const head = `<div class="bh tog" data-toggle role="button" tabindex="0" aria-expanded="${open}">${ringHtml(m.ring, open ? 44 : 38)}<div class="t"><div class="n">${name}</div><div class="v${m.alert && !open ? " alert" : ""}">${esc(open ? sub || detail : detail)}</div></div>${m.doorOpen && (open || !m.doorLate) ? `<span class="door${m.doorLate ? " late" : ""}" title="${esc(T.door)}" aria-label="${esc(T.door)}">${SVG_DOOR}</span>` : ""}<span class="st${m.alarm ? " alert" : ""}${chip !== m.st ? " deg" : ""}">${esc(chip)}</span><span class="chev" aria-hidden="true">${open ? "▴" : "▾"}</span></div>`;
       if (!open) return `<div class="ban mini${m.alert ? " alert" : ""}" style="--c:${v.color}">${head}</div>`;
-      /* Smart Control spento: comandi grigi e non toccabili come nella lavatrice (luce e Ferma restano attivi) */
+      /* Smart Control sempre visibile nella riga del lucchetto; spento: comandi grigi (luce e Ferma restano attivi) */
+      const hasRemote = !!h.states[m.ids.remote];
+      const scIco = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3C7.8 3 4 4.6 1.2 7.3L12 21 22.8 7.3C20 4.6 16.2 3 12 3m0 2c3 0 5.8 1 8 2.7l-8 10.1-8-10.1C6.2 6 9 5 12 5Z"/></svg>';
+      const lockRow = this._lockRow("oven", unav || remoteOff);
+      const top = !hasRemote || unav ? lockRow
+        : lockRow ? lockRow.replace(/<span>[^<]*<\/span>/, `<span class="sc on">${scIco}${esc(T.smartOnS)}</span>`)
+        : `<div class="lockrow"><span class="sc${remoteOff ? "" : " on"}">${scIco}${esc(remoteOff ? T.smartOffS : T.smartOnS)}</span></div>`;
+      const hasMode = curMode && !BAD.includes(curMode) && curMode !== "no_operation";
+      const heat = v.on ? `<div class="heat">${bar}<small><span>${esc(`${m.dual ? where.trim() : T.inside} ${v.temp != null ? Math.round(v.temp) : "–"}°`)}</span><span>${esc(line)}</span></small></div>` : "";
+      const boxM = `<div class="bx" style="--c:var(--gh-heat)"><small>${esc(T.mode)}</small><b class="txt${this._pend[`mode${n}`] ? " pend" : ""}">${esc(hasMode ? modeLabel(h, curMode) : "–")}</b><button class="bpick" data-sopick aria-expanded="${!!this._sopick}"${dis}>${esc(hasMode ? T.change : T.pickS)} ▾</button></div>`;
+      const boxT = `<div class="bx" style="--c:var(--gh-heat)"><small>${esc(T.temp)}</small><b class="${pset ? "pend" : ""}">${setV != null ? `${setV}°` : "—"}</b><div class="bstep"><button data-step="set" data-d="-5" aria-label="−5 °C"${dis}>−</button><button data-step="set" data-d="5" aria-label="+5 °C"${dis}>+</button></div></div>`;
+      const tdis = dis || !v.on ? " disabled" : "";
+      const boxTm = `<div class="bx" style="--c:var(--gh-heat)"><small><span>${esc(T.timer)}</span><i>${v.on ? "" : esc(T.timerAfterS)}</i></small><b class="txt${ptime ? " pend" : ""}">${esc(timeV ? T.min(timeV) : T.noTimer)}</b><div class="bstep"><button data-step="time" data-d="-5" aria-label="−5 min"${tdis}>−</button><button data-step="time" data-d="5" aria-label="+5 min"${tdis}>+</button></div></div>`;
+      const boxL = light ? `<div class="bx" style="--c:var(--gh-heat)"><small>${esc(T.lightS || "Luce")}</small><b class="txt${pl ? " pend" : ""}">${esc((pl ? pl.v === "on" : lightOn) ? T.lightIsOn : T.lightIsOff)}</b><button class="bpick" data-act="light"${pl ? " disabled" : ""}>${esc(pl ? lightTxt : lightOn ? T.lightBtnOff : T.lightBtnOn)}</button></div>` : "";
+      const picker = this._sopick && !dis ? `<div class="modes grid3" data-row="om${n}">${opts.map((o) => `<button data-mode="${esc(o)}" aria-pressed="${o === curMode}"${dis}>${esc(modeLabel(h, o))}</button>`).join("")}</div>` : "";
+      const act = v.on ? `<button class="stop" data-act="stop"${olocked ? " disabled" : ""}>${esc(T.stop + where)}</button>` : `<button data-act="start"${dis || !hasMode ? " disabled" : ""}>${esc(T.start + where)}</button>`;
       return `<div class="ban${m.alert ? " alert" : ""}${remoteOff && !unav ? " noremote" : ""}" style="--c:${v.color}">
         ${head}
-        ${this._lockRow("oven", unav || (remoteOff && !v.on))}
+        ${top}
         ${m.dual ? `<div class="cavs">${tab("up", T.upperT, m.up)}${tab("low", T.lowerT, m.lo)}</div>` : ""}
-        <div class="row2"><div class="big"><b>${v.temp != null ? Math.round(v.temp) + "°" : "—"}</b><span>${v.on ? `${m.dual ? where.trim() : T.inside} · ${T.target} ${v.set ?? "–"}°` : T.isOff}</span></div>${lock ? `<div class="flags"><i>${esc(T.lock)}</i></div>` : ""}</div>
         ${m.doorLate ? `<div class="v alert">${esc(T.doorLate(T.min(doorMin)))}</div>` : ""}
         ${m.alarm ? `<div class="v alert">${esc(T.alarmLine(m.codes.join(", ")))}</div>` : ""}
-        <div class="v">${esc(line)}</div>
-        ${bar}
-        <div class="ctl">
-          <div class="row2"><label>${T.mode}</label><div class="modes" data-row="om${n}">${opts.map((o) => `<button data-mode="${esc(o)}" aria-pressed="${o === curMode}"${dis}>${esc(modeLabel(h, o))}</button>`).join("")}</div></div>
-          <div class="row2"><label>${T.temp}</label><div class="step"><button data-step="set" data-d="-5" aria-label="−5 °C"${dis}>−</button><output class="${pset ? "pend" : ""}">${setV != null ? `${setV} °C` : "—"}</output><button data-step="set" data-d="5" aria-label="+5 °C"${dis}>+</button></div></div>
-          ${v.on ? "" : `<div class="v note">${esc(T.noTimerStart)}</div>`}
-          <div class="row2"${v.on ? "" : " hidden"}><label>${T.timer}</label><div class="step"><button data-step="time" data-d="-5" aria-label="−5 min"${dis}>−</button><output class="${ptime ? "pend" : ""}">${esc(timeV ? T.min(timeV) : T.noTimer)}</output><button data-step="time" data-d="5" aria-label="+5 min"${dis}>+</button></div></div>
-        </div>
-        ${remoteOff ? `<div class="warn">${esc(T.remoteOff)}</div>` : ""}
+        ${heat}
+        <div class="g2b">${boxM}${boxT}${boxTm}${boxL}</div>
+        ${picker}
         ${this._err ? `<div class="v alert">${esc(this._err)}</div>` : ""}
-        <div class="acts">${v.on ? `<button class="pri" data-act="stop"${olocked ? " disabled" : ""}>${esc(T.stop + where)}</button>` : `<button class="go" data-act="start"${dis}>${esc(T.start + where)}</button>`}${light ? `<button data-act="light"${pl ? ' class="wait" disabled' : ""}>${esc(lightTxt)}</button>` : ""}</div>
+        <div class="bigacts" style="--c:var(--gh-heat)">${act}</div>
       </div>`;
     }
 
@@ -2651,16 +2788,17 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       root.querySelectorAll("[data-toggle]").forEach((el) => {
         const go = () => {
           this._open = !this._open;
-          try { localStorage.setItem("glass-appliances:open", this._open ? "1" : ""); } catch (_e) { /* niente memoria */ }
           this._sig = ""; this._render();
         };
         el.addEventListener("click", go);
         el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
       });
       root.querySelectorAll("[data-cav]").forEach((b) => b.addEventListener("click", () => { this._cav = b.dataset.cav; this._scroll = 0; this._sig = ""; this._render(); }));
+      root.querySelectorAll("[data-sopick]").forEach((b) => b.addEventListener("click", () => { this._sopick = !this._sopick; this._touchUnlock(); this._sig = ""; this._render(); }));
       root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
         const key = `mode${low() ? 2 : 1}`, option = b.dataset.mode;
         this._opick = false;
+        this._sopick = false;
         this._pend[key] = { v: option, id: id().mode, t: null };
         setTimeout(() => { if (this._pend[key]?.v === option) { delete this._pend[key]; this._sig = ""; this._render(); } }, 6000);
         this._call("select", "select_option", { entity_id: id().mode, option });
@@ -3254,29 +3392,6 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       if (hasOven(c)) out.push("oven");
       return out;
     }
-    /* storico di HA (aperture del frigo, ultimo lavaggio): letto quando serve, al massimo ogni 10 minuti */
-    _hist(key, ids, hours) {
-      const H = (this._histC = this._histC || {}), e = H[key], h = this._hass;
-      if (e && (e.loading || Date.now() - e.t < 600000)) return e.data;
-      const list = ids.filter((id) => id && h.states[id]);
-      if (!list.length || !h.callWS) return null;
-      H[key] = { loading: true, t: Date.now(), data: e?.data };
-      h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - hours * 3600000).toISOString(), entity_ids: list, minimal_response: true, no_attributes: true, significant_changes_only: false })
-        .then((r) => { H[key] = { t: Date.now(), data: r || {} }; })
-        .catch(() => { H[key] = { t: Date.now(), data: e?.data || null }; })
-        .finally(() => { this._sig = ""; this._render(); });
-      return e?.data || null;
-    }
-    _when(t) {
-      const h = this._hass, D = dstr(h), lang = h.locale?.language || h.language || "it";
-      const d = new Date(t), now = new Date();
-      const hm = d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-      const diff = Math.round((day(now) - day(d)) / 86400000);
-      if (diff <= 0) return D.at(hm);
-      if (diff === 1) return D.yesterday(hm);
-      return `${d.toLocaleDateString(lang, { weekday: "short" })} ${hm}`;
-    }
     _render() {
       const h = this._hass, c = this._config;
       if (!h || !c || !this.shadowRoot) return;
@@ -3624,7 +3739,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const pset = this._pend[`set${n}`], ptime = this._pend[`time${n}`];
       const setV = pset ? pset.v : v.set, timeV = ptime ? ptime.v : (num(h, id.cook_time) || 0);
       const unav = v.k === "unav" || !nst;
-      const remoteOff = h.states[m.ids.remote]?.state === "off";
+      const remoteOff = this._scOff(m.ids.remote);
       const olocked = this._isLocked("oven");
       const dis = unav || remoteOff || olocked ? " disabled" : "";
       const anyOn = m.anyOn;
