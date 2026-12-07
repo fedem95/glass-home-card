@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.22.1";
+  const VERSION = "0.22.2";
   const HOLD_MS = 600;
 
   const STR = {
@@ -3881,7 +3881,9 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
     todo: psvg('<path d="M4 6.5L5.5 8 8 5M4 13l1.500 1.500L8 11.500M4 19.500L5.500 21 8 18M12 6.500h8M12 13h8M12 19.500h8"/>'),
     rack: psvg('<rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><path d="M7 7.25h.01M7 16.75h.01M11 7.25h6M11 16.75h6"/>'),
     drop: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.500C9 6.500 5.500 10.500 5.500 15a6.500 6.500 0 0 0 13 0C18.500 10.500 15 6.500 12 2.500z"/></svg>',
-    cube: psvg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+    /* stampante chiusa vista di fronte: schermo in alto a sinistra e pezzo sul piatto prendono il colore dello stato */
+    /* sopra, se ci sono gli slot, il cambio filamento con le bobine del loro colore (null = vuoto) */
+    printer: (sp) => `<svg viewBox="0 ${sp.length ? -21 : 0} 56 ${sp.length ? 87 : 66}" aria-hidden="true">${sp.length ? `<path fill="#23262e" stroke="#b9bdc6" stroke-width="1" d="M6 -5v-7.500a8 8 0 0 1 8-8h28a8 8 0 0 1 8 8V-5z"/>${sp.slice(0, 4).map((c, i) => { const x = 9.2 + i * 9.8; return c ? `<rect x="${x}" y="-16.500" width="8.200" height="12" rx="1.300" fill="#e3e5ea"/><rect x="${x + 1.5}" y="-15.500" width="5.200" height="11" fill="${c}"/>` : `<rect x="${x + .4}" y="-16.100" width="7.400" height="11" rx="1.300" fill="none" stroke="#8d929d" stroke-width=".8" opacity=".55"/>`; }).join("")}<path fill="#fff" opacity=".14" d="M14 -19h28a6 6 0 0 1 5.500 3.500h-39A6 6 0 0 1 14 -19z"/><path fill="#565a64" stroke="#b9bdc6" stroke-width="1" d="M5 -6.500h46V-1a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><rect x="23" y="-4" width="10" height="2" rx="1" fill="#15171c"/>` : ""}<path fill="#3a3d44" d="M8 62h8v3H8zM40 62h8v3h-8z"/><rect x="2" y="2" width="52" height="61" rx="5" fill="#b9bdc6"/><rect x="3.5" y="3.5" width="49" height="58" rx="3.8" fill="#565a64"/><rect x="6" y="6" width="19" height="9.5" rx="1.6" fill="#15171c"/><rect x="7.3" y="7.3" width="16.4" height="6.9" rx=".8" fill="currentColor" opacity=".85"/><path stroke="#3a3d44" stroke-width="1.2" stroke-linecap="round" d="M30 8.5h19M30 11h19M30 13.5h19"/><rect x="6" y="18" width="44" height="41" rx="2.4" fill="#1b1e25"/><path fill="#fff" opacity=".1" d="M8 20h40l-5 8H13z"/><rect x="8" y="27" width="40" height="2.4" rx="1.2" fill="#8d929d"/><path fill="#e3e5ea" d="M22.5 23.5h11a1.5 1.5 0 0 1 1.5 1.5v8.5h-4.5L28 37l-2.500-3.500H21V25a1.500 1.500 0 0 1 1.500-1.500z"/><path fill="currentColor" d="M20 38.500h16V50H20z"/><path fill="#000" opacity=".18" d="M20 42h16v1H20zM20 46h16v1H20z"/><rect x="11" y="50" width="34" height="2.800" rx="1" fill="#a7772f"/><path fill="#fff" opacity=".07" d="M34 18h10L26 59H16z"/><rect x="46.800" y="34" width="1.600" height="10" rx=".8" fill="#b9bdc6"/></svg>`,
   };
   const picon = (n, d) => (PI[n || d] ? PI[n || d] : `<ha-icon icon="${esc(n)}"></ha-icon>`);
   const PCSS = `
@@ -3896,7 +3898,7 @@ button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .hd p{margin:4px 0 0;font-size:14.5px;color:var(--mut)}
 @media(min-width:768px){.hd.phone{display:none}}
 .card{display:block;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px;backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);transition:transform .12s}
-button.card:active{transform:scale(.985)}
+button.card:active{transform:scale(.985)}.facts>button:active,.ams>button:active,.dry:active,.pr:active{opacity:.6}
 .who{display:flex;align-items:center;gap:16px}
 .av{width:72px;height:72px;margin:6px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:27px;font-weight:600;background:linear-gradient(135deg,#6b8cff,#8b5cf6) center/cover;box-shadow:0 0 0 3px var(--halo),0 0 0 6px var(--k)}
 .bats{flex:1;display:grid;gap:9px}.bats>b{font-size:19px}
@@ -3917,14 +3919,14 @@ h3{margin:4px 2px -5px;font-size:13px;font-weight:600;color:var(--mut)}
 .busyic{animation:pblink 1.2s ease-in-out infinite}@keyframes pblink{50%{opacity:.35}}
 .ask{margin-top:12px;padding-top:12px;border-top:1px solid var(--track);display:grid;gap:10px}.ask p{margin:0;font-size:13px;color:var(--mut)}
 .acts{display:flex;gap:8px}.acts button{flex:1;min-height:44px;border-radius:14px;text-align:center;font-size:14px;line-height:1.15;font-weight:700;color:var(--k);background:color-mix(in srgb,var(--k) 17%,transparent);padding:4px}
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.facts>span{background:var(--chip);border-radius:12px;padding:7px 9px}.facts small{display:block;font-size:12px;color:var(--mut)}.facts b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pr{display:flex;gap:14px;align-items:center}.th{width:76px;height:76px;border-radius:16px;background:var(--chip);display:grid;place-items:center;color:var(--k);flex:none;overflow:hidden}.th svg{width:44px;height:44px}.th img{width:100%;height:100%;object-fit:contain}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.facts>*{background:var(--chip);border-radius:12px;padding:7px 9px}.facts small{display:block;font-size:12px;color:var(--mut)}.facts b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr{display:flex;width:100%;gap:14px;align-items:center}.th{width:76px;height:76px;border-radius:16px;background:var(--chip);display:grid;place-items:center;color:var(--k);flex:none;overflow:hidden}.th svg{width:64px;height:70px}.th img{width:100%;height:100%;object-fit:contain}
 .pr .t{flex:1}.pr .t b{display:block;font-size:17px}.pr .t small{color:var(--mut);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pr .t small.wrap{white-space:normal}.pr .bar{margin-top:9px}
 .pct{font-size:28px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.ams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.ams>span{background:var(--chip);border-radius:12px;padding:8px 4px;text-align:center;font-size:12.5px;font-weight:600}
+.ams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.ams>button{display:flex;flex-direction:column;align-items:center;background:var(--chip);border-radius:12px;padding:8px 4px;text-align:center;font-size:12.5px;font-weight:600}
 .ams i{display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 4px;background:var(--f);border:2px solid var(--rim)}.ams .v{color:var(--mut);font-weight:500}.ams .v i{background:none;border:2px dashed var(--mut)}.ams .u{box-shadow:inset 0 0 0 1.5px var(--ok)}.ams small{display:block;color:var(--mut);font-weight:500;font-size:12px}
 .hum{display:flex;align-items:center;gap:3px}.hum svg{width:14px;height:14px;flex:none;color:var(--blue)}
-.dry{--k:var(--heat);display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:baseline;margin-top:6px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--k) 16%,transparent)}.dry b{font-size:14px;font-weight:600}.dry small{font-size:12.5px;color:var(--mut);text-align:right}
+.dry{--k:var(--heat);display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:baseline;margin-top:6px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--k) 16%,transparent)}.dry b{font-size:14px;font-weight:600}.dry small{font-size:12.5px;color:var(--mut);text-align:right}
 .pg .card small.bad{color:var(--red);font-weight:600}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
@@ -4056,7 +4058,21 @@ h3{margin:4px 2px -5px;font-size:13px;font-weight:600;color:var(--mut)}
       if (!d?.entity) return "";
       return `<button class="card" data-a="todo"><span class="row"><span class="ic" style="--k:var(--blue)">${PI.todo}</span><span class="t"><b>${esc(d.name || t.todo)}</b>${d.subtitle ? `<small>${esc(d.subtitle)}</small>` : ""}</span><span class="num">${esc(this._val(d.entity) ?? "–")}</span></span></button>`;
     }
-    _fact(n, v) { return `<span><small>${esc(n)}</small><b>${esc(v)}</b></span>`; }
+    _more(id) { return ` data-a="info" data-e="${esc(id)}"`; }
+    _fact(n, v, id) { const g = id ? "button" : "span"; return `<${g}${id ? this._more(id) : ""}><small>${esc(n)}</small><b>${esc(v)}</b></${g}>`; }
+    /* l'immagine si mostra solo dopo averla caricata davvero: l'entità può esserci e rispondere errore */
+    _pic(url) {
+      if (url !== this._picWant) {
+        this._picWant = url;
+        if (!url) this._picOk = "";
+        else {
+          const im = new Image(), done = (ok) => { if (this._picWant !== url) return; this._picOk = ok ? url : ""; this._seen = null; this._render(); };
+          im.onload = () => done(true); im.onerror = () => done(false);
+          im.src = url;
+        }
+      }
+      return this._picOk || "";
+    }
     _printer() {
       const p = this._config.printer, t = this._t();
       if (!p?.status_entity) return "";
@@ -4074,16 +4090,18 @@ h3{margin:4px 2px -5px;font-size:13px;font-weight:600;color:var(--mut)}
       const end = new Date(this._val(p.end_entity) || NaN), la = num(this._hass, p.layer_entity), lb = num(this._hass, p.layers_entity);
       if (s === "running" && !bad && !isNaN(end)) sub.push(`<small>${esc(`${t.ends} ${t.at(this._dayName(end) === t.today ? "" : this._dayName(end).toLowerCase(), this._hour(end)).trim()}`)}</small>`);
       else if (busy && la != null && lb) sub.push(`<small>${esc(t.layer(la, lb))}</small>`);
-      const img = busy && this._val(p.image_entity) ? this._st(p.image_entity).attributes.entity_picture : "";
+      const img = this._pic((busy && this._val(p.image_entity) && this._st(p.image_entity).attributes.entity_picture) || "");
       const deg = (id) => { const v = gone ? null : num(this._hass, id); return v == null ? "–" : `${Math.round(v)}°`; };
       const hum = num(this._hass, p.humidity_entity);
-      const facts = [p.nozzle_entity && this._fact(t.nozzle, deg(p.nozzle_entity)), p.bed_entity && this._fact(t.bed, deg(p.bed_entity)), p.chamber_entity && this._fact(t.chamber, deg(p.chamber_entity)), p.humidity_entity && `<span><small>${esc(p.humidity_name || "AMS")}</small><b class="hum" aria-label="${hum == null ? "–" : esc(t.hum(Math.round(hum)))}">${PI.drop}${hum == null ? "–" : `${Math.round(hum)}%`}</b></span>`].filter(Boolean).join("");
+      const facts = [p.nozzle_entity && this._fact(t.nozzle, deg(p.nozzle_entity), p.nozzle_entity), p.bed_entity && this._fact(t.bed, deg(p.bed_entity), p.bed_entity), p.chamber_entity && this._fact(t.chamber, deg(p.chamber_entity), p.chamber_entity), p.humidity_entity && `<button${this._more(p.humidity_entity)}><small>${esc(p.humidity_name || "AMS")}</small><b class="hum" aria-label="${hum == null ? "–" : esc(t.hum(Math.round(hum)))}">${PI.drop}${hum == null ? "–" : `${Math.round(hum)}%`}</b></button>`].filter(Boolean).join("");
+      const spools = [];
       const slots = (p.slots || []).map((id) => {
-        const x = this._st(id), a = x?.attributes || {};
-        if (!x || PBAD.includes(x.state) || a.empty) return `<span class="v"><i></i>${x && a.empty ? t.empty : "–"}</span>`;
+        const x = this._st(id), a = x?.attributes || {}, none = !x || PBAD.includes(x.state) || a.empty;
+        spools.push(none ? null : /^#[0-9a-f]{6}/i.test(a.color || "") ? a.color.slice(0, 7) : "#8d929d");
+        if (none) return `<button class="v"${this._more(id)}><i></i>${x && a.empty ? t.empty : "–"}</button>`;
         const col = /^#[0-9a-f]{6}/i.test(a.color || "") ? a.color.slice(0, 7) : "transparent";
         /* senza etichetta RFID la bobina dà 0: vuol dire «non si sa» */
-        return `<span class="${a.active ? "u" : ""}"><i style="--f:${col}"></i>${esc(a.type || x.state)}${a.remain > 0 ? `<small>${Math.round(a.remain)}%</small>` : ""}</span>`;
+        return `<button class="${a.active ? "u" : ""}"${this._more(id)}><i style="--f:${col}"></i>${esc(a.type || x.state)}${a.remain > 0 ? `<small>${Math.round(a.remain)}%</small>` : ""}</button>`;
       }).join("");
       /* asciugatura del filamento: va avanti anche a stampante ferma */
       let dry = "";
@@ -4093,10 +4111,10 @@ h3{margin:4px 2px -5px;font-size:13px;font-weight:600;color:var(--mut)}
         const now = num(this._hass, p.drying_temperature_entity), to = num(this._hass, p.drying_target_entity);
         const temp = now == null ? "" : to ? t.of(Math.round(now), Math.round(to)) : `${Math.round(now)}°`;
         const time = !m ? "" : t.left(m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`);
-        dry = `<span class="dry"><b>${esc([t.drying, this._val(p.drying_filament_entity)].filter(Boolean).join(" "))}</b><small>${esc([temp, time].filter(Boolean).join(", "))}</small>${left != null && all ? `<span class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / all) * 100))}%"></i></span>` : ""}</span>`;
+        dry = `<button class="dry"${this._more(p.drying_remaining_entity || p.drying_entity)}><b>${esc([t.drying, this._val(p.drying_filament_entity)].filter(Boolean).join(" "))}</b><small>${esc([temp, time].filter(Boolean).join(", "))}</small>${left != null && all ? `<span class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / all) * 100))}%"></i></span>` : ""}</button>`;
       }
       const showP = busy && pct != null;
-      return `<h3>${esc(p.name || t.printer)}</h3><button class="card" data-a="printer"><span class="pr"><span class="th" style="--k:var(--${k})">${img ? `<img src="${esc(img)}" alt="">` : PI.cube}</span><span class="t"><b>${esc(t.st[s] || s)}</b>${sub.join("")}${showP ? `<span class="bar" style="--k:var(--${k})"><i style="width:${pct}%"></i></span>` : ""}</span>${showP ? `<span class="pct">${Math.round(pct)}%</span>` : ""}</span>${facts ? `<span class="facts">${facts}</span>` : ""}${dry}${slots ? `<span class="ams">${slots}</span>` : ""}</button>`;
+      return `<h3>${esc(p.name || t.printer)}</h3><div class="card"><button class="pr" data-a="printer"><span class="th" style="--k:var(--${k})">${img ? `<img src="${esc(img)}" alt="">` : PI.printer(spools)}</span><span class="t"><b>${esc(t.st[s] || s)}</b>${sub.join("")}${showP ? `<span class="bar" style="--k:var(--${k})"><i style="width:${pct}%"></i></span>` : ""}</span>${showP ? `<span class="pct">${Math.round(pct)}%</span>` : ""}</button>${facts ? `<span class="facts">${facts}</span>` : ""}${dry}${slots ? `<span class="ams">${slots}</span>` : ""}</div>`;
     }
     _server() {
       const c = this._config, s = c.server, t = this._t();
@@ -4142,6 +4160,7 @@ h3{margin:4px 2px -5px;font-size:13px;font-weight:600;color:var(--mut)}
       if (!el) return;
       const { a, i, j } = el.dataset, info = { action: "more-info" };
       const haptic = (d) => this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: d }));
+      if (a === "info") return this._fire(el.dataset.e, info);
       if (a === "ask") {
         const n = Number(i), x = c.services[n];
         this._open = this._open?.i === n || !this._prompt(x) ? null : { i: n, s: this._val(x.entity) };
