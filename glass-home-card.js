@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.20.1";
+  const VERSION = "0.22.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -296,6 +296,23 @@
     if (!s || ["unknown", "unavailable", ""].includes(s.state)) return null;
     const n = parseFloat(s.state);
     return isNaN(n) ? null : n;
+  };
+  /* impegni già letti, per calendario, in comune fra le card: la Home li legge all'avvio e la pagina personale
+     li trova pronti. Restano anche nel telefono per la volta dopo */
+  let CAL = null;
+  const calKey = (h) => `glass-home-card:events:${h.user?.id || ""}`;
+  const savedCal = (h) => {
+    if (!CAL || CAL.user !== h.user?.id) {
+      let ev = null;
+      try { ev = JSON.parse(localStorage.getItem(calKey(h)) || "null"); } catch (_e) { /* niente memoria */ }
+      CAL = { user: h.user?.id, ev: ev && typeof ev === "object" ? ev : {} };
+    }
+    return CAL.ev;
+  };
+  const keepCal = (h, resp) => {
+    const ev = savedCal(h);
+    Object.entries(resp).forEach(([id, r]) => { ev[id] = (r?.events || []).map((x) => ({ summary: x.summary, start: x.start, end: x.end })); });
+    try { localStorage.setItem(calKey(h), JSON.stringify(ev)); } catch (_e) { /* niente memoria */ }
   };
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -1314,6 +1331,7 @@
       h.callWS({ type: "call_service", domain: "calendar", service: "get_events", target: { entity_id: ents.map((e) => e.id) }, service_data: { duration: { days: Number(cc.days_to_show) || 7 } }, return_response: true })
         .then((r) => {
           const resp = (r && r.response) || {}, list = [];
+          keepCal(h, resp);
           ents.forEach((e) => (resp[e.id]?.events || []).forEach((ev) => list.push({ ...ev, color: e.color })));
           done(list);
         })
@@ -3841,6 +3859,410 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
   Object.assign(LABELS, { default_tab: "Scheda all'apertura / Tab shown first", oven_brand: "Scritta sul vetro del forno / Oven glass label", fridge_brand: "Scritta sulla porta del frigo / Fridge door label", fridge_dispenser: "Frigo con dispenser d'acqua / Fridge water dispenser", washer_brand: "Scritta sulla lavatrice / Washer label", robot_card: "Card del robot (YAML) / Robot card" });
   if (!customElements.get(DTAG)) customElements.define(DTAG, GlassApplianceDetailCard);
   window.customCards.push({ type: DTAG, name: "Glass Appliance Detail Card", description: "Detailed appliance page: pill tabs and one big card per appliance (fridge, washer, oven; the robot uses its own card), same glass and controls as the appliances card.", preview: false });
+
+  /* ================= glass-profile-card: la pagina di una persona (batterie, impegni, stampante 3D, server) ================= */
+  const PTAG = "glass-profile-card";
+  const PSTR = {
+    it: { home: "A casa", away: "Fuori", nowhere: "Posizione sconosciuta", charging: "in carica", agenda: "Prossimi impegni", allday: "Tutto il giorno", now: "Adesso", today: "Oggi", tomorrow: "Domani",
+      at: (d, t) => `${d} alle ${t}`, profile: "Il tuo profilo", todo: "Da fare", unav: "Non disponibile", cancel: "Annulla", printer: "Stampante 3D", server: "Server",
+      st: { running: "In stampa", prepare: "In preparazione", init: "In preparazione", slicing: "In preparazione", pause: "In pausa", failed: "Ferma", finish: "Ferma", idle: "Ferma", offline: "Spenta", unavailable: "Non disponibile", unknown: "Non disponibile" },
+      last: (n, ok) => `Ultima: ${n}, ${ok ? "finita" : "non finita"}`, ends: "Finisce", layer: (a, b) => `Strato ${a} di ${b}`, perr: "Errore di stampa",
+      nozzle: "Ugello", bed: "Piatto", chamber: "Camera", hum: (v) => `Umidità ${v}%`, empty: "Vuoto", drying: "Asciugatura", of: (a, b) => `${a}° di ${b}°`, left: (x) => `ancora ${x}` },
+    en: { home: "At home", away: "Away", nowhere: "Location unknown", charging: "charging", agenda: "Coming up", allday: "All day", now: "Now", today: "Today", tomorrow: "Tomorrow",
+      at: (d, t) => `${d} at ${t}`, profile: "Your profile", todo: "To do", unav: "Unavailable", cancel: "Cancel", printer: "3D printer", server: "Server",
+      st: { running: "Printing", prepare: "Preparing", init: "Preparing", slicing: "Preparing", pause: "Paused", failed: "Idle", finish: "Idle", idle: "Idle", offline: "Off", unavailable: "Unavailable", unknown: "Unavailable" },
+      last: (n, ok) => `Last: ${n}, ${ok ? "finished" : "not finished"}`, ends: "Ends", layer: (a, b) => `Layer ${a} of ${b}`, perr: "Print error",
+      nozzle: "Nozzle", bed: "Bed", chamber: "Chamber", hum: (v) => `Humidity ${v}%`, empty: "Empty", drying: "Drying", of: (a, b) => `${a}° of ${b}°`, left: (x) => `${x} left` },
+  };
+  const psvg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const PI = {
+    phone: psvg('<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M11 18.5h2"/>'),
+    watch: psvg('<rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M9 6.5l.6-4h4.800l.6 4M9 17.5l.6 4h4.800l.6-4"/>'),
+    todo: psvg('<path d="M4 6.5L5.5 8 8 5M4 13l1.500 1.500L8 11.500M4 19.500L5.500 21 8 18M12 6.500h8M12 13h8M12 19.500h8"/>'),
+    rack: psvg('<rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><path d="M7 7.25h.01M7 16.75h.01M11 7.25h6M11 16.75h6"/>'),
+    drop: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.500C9 6.500 5.500 10.500 5.500 15a6.500 6.500 0 0 0 13 0C18.500 10.500 15 6.500 12 2.500z"/></svg>',
+    cube: psvg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  };
+  const picon = (n, d) => (PI[n || d] ? PI[n || d] : `<ha-icon icon="${esc(n)}"></ha-icon>`);
+  const PCSS = `
+:host{display:block;font-family:var(--ha-font-family-body,-apple-system,system-ui,sans-serif)}
+.pg{--fg:#f5f5f7;--mut:rgba(245,245,247,.66);--panel:rgba(255,255,255,.08);--line:rgba(255,255,255,.16);--chip:rgba(127,127,140,.18);--track:rgba(245,245,247,.16);--halo:rgba(0,0,0,.5);--rim:rgba(255,255,255,.5);
+  --ok:#8fd18a;--blue:#7fb2ff;--heat:#f3a76a;--red:#ff7a75;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--fg);font-size:15px;line-height:1.35}
+.pg[data-scheme="light"]{--fg:#16181d;--mut:rgba(22,24,29,.62);--panel:rgba(255,255,255,.45);--line:rgba(255,255,255,.75);--track:rgba(22,24,29,.13);--halo:rgba(255,255,255,.8);--rim:#fff;--ok:#3f9b3a;--blue:#2f72d9;--heat:#d9772f;--red:#e53935}
+.pg *{box-sizing:border-box;min-width:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hd h2{margin:0;font-size:27px;font-weight:700;letter-spacing:-.02em;line-height:1.12}
+.hd p{margin:4px 0 0;font-size:14.5px;color:var(--mut)}
+@media(min-width:768px){.hd.phone{display:none}}
+.card{display:block;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px;backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);transition:transform .12s}
+button.card:active{transform:scale(.985)}
+.who{display:flex;align-items:center;gap:16px}
+.av{width:72px;height:72px;margin:6px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:27px;font-weight:600;background:linear-gradient(135deg,#6b8cff,#8b5cf6) center/cover;box-shadow:0 0 0 3px var(--halo),0 0 0 6px var(--k)}
+.bats{flex:1;display:grid;gap:9px}.bats>b{font-size:19px}
+.bat{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-size:13.5px;font-weight:600}
+.bat svg{width:19px;height:19px;color:var(--mut)}.bat ha-icon{--mdc-icon-size:19px;color:var(--mut)}
+.bat small{font-size:12.5px;font-weight:500;color:var(--mut)}.bat em{font-style:normal;font-variant-numeric:tabular-nums}
+.bar{display:block;grid-column:1/-1;height:6px;border-radius:3px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:var(--k)}
+h3{margin:4px 2px -5px;font-size:13px;font-weight:600;color:var(--mut)}
+.list{padding:2px 14px}.li{display:flex;align-items:center;gap:12px;padding:11px 0}.li+.li{border-top:1px solid var(--track)}
+.li .x{flex:1}.li .x b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li small{display:block;color:var(--mut);font-size:13px}
+.day{width:38px;flex:none;text-align:center;font-size:13px;color:var(--mut);line-height:1.1}.day b{display:block;font-size:21px;font-weight:400;color:var(--fg)}
+.dot{width:4px;height:32px;border-radius:2px;background:var(--k);flex:none}
+.ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;color:var(--k);background:color-mix(in srgb,var(--k) 16%,transparent)}.ic svg{width:20px;height:20px}.ic ha-icon{--mdc-icon-size:20px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px}.row .t{flex:1}.row .t b{display:block;font-weight:600}.row small{display:block;color:var(--mut);font-size:13px}
+.num{font-weight:600;color:var(--mut)}
+.tg{width:46px;height:28px;border-radius:14px;background:var(--chip);position:relative;flex:none;transition:background .2s}.tg i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.tg.on{background:var(--ok)}.tg.on i{left:21px}.tg.busy{background:var(--heat)}
+.busyic{animation:pblink 1.2s ease-in-out infinite}@keyframes pblink{50%{opacity:.35}}
+.ask{margin-top:12px;padding-top:12px;border-top:1px solid var(--track);display:grid;gap:10px}.ask p{margin:0;font-size:13px;color:var(--mut)}
+.acts{display:flex;gap:8px}.acts button{flex:1;min-height:44px;border-radius:14px;text-align:center;font-size:14px;line-height:1.15;font-weight:700;color:var(--k);background:color-mix(in srgb,var(--k) 17%,transparent);padding:4px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.facts>span{background:var(--chip);border-radius:12px;padding:7px 9px}.facts small{display:block;font-size:12px;color:var(--mut)}.facts b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr{display:flex;gap:14px;align-items:center}.th{width:76px;height:76px;border-radius:16px;background:var(--chip);display:grid;place-items:center;color:var(--k);flex:none;overflow:hidden}.th svg{width:44px;height:44px}.th img{width:100%;height:100%;object-fit:contain}
+.pr .t{flex:1}.pr .t b{display:block;font-size:17px}.pr .t small{color:var(--mut);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pr .t small.wrap{white-space:normal}.pr .bar{margin-top:9px}
+.pct{font-size:28px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.ams>span{background:var(--chip);border-radius:12px;padding:8px 4px;text-align:center;font-size:12.5px;font-weight:600}
+.ams i{display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 4px;background:var(--f);border:2px solid var(--rim)}.ams .v{color:var(--mut);font-weight:500}.ams .v i{background:none;border:2px dashed var(--mut)}.ams .u{box-shadow:inset 0 0 0 1.5px var(--ok)}.ams small{display:block;color:var(--mut);font-weight:500;font-size:12px}
+.hum{display:flex;align-items:center;gap:3px}.hum svg{width:14px;height:14px;flex:none;color:var(--blue)}
+.dry{--k:var(--heat);display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:baseline;margin-top:6px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--k) 16%,transparent)}.dry b{font-size:14px;font-weight:600}.dry small{font-size:12.5px;color:var(--mut);text-align:right}
+.pg .card small.bad{color:var(--red);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+`;
+  const PBAD = ["unavailable", "unknown", ""];
+
+  class GlassProfileCard extends HTMLElement {
+    setConfig(config) {
+      if (!config || !config.person) throw new Error("person is required");
+      const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+      const obj = (v) => list(v).map((x) => (typeof x === "string" ? { entity: x } : x));
+      this._config = { days: 7, max_events: 3, ...config, batteries: obj(config.batteries), calendars: obj(config.calendars), services: obj(config.services) };
+      if (!this.shadowRoot) {
+        this.attachShadow({ mode: "open" });
+        this.shadowRoot.addEventListener("click", (e) => this._click(e));
+      }
+      this._open = null;
+      this._events = null;
+      this._calKey = this._html = "";
+      this._seen = null;
+      this._render();
+    }
+    set hass(h) { this._hass = h; this._render(); }
+    getCardSize() { return 8; }
+    getGridOptions() { return { columns: "full", rows: "auto" }; }
+    connectedCallback() {
+      clearInterval(this._tick);
+      /* ogni minuto: gli impegni finiti spariscono, «domani» diventa «oggi» */
+      this._tick = setInterval(() => { this._seen = null; this._render(); }, 60000);
+      /* cambiando vista le conferme aperte si chiudono */
+      this._onNav = this._onNav || (() => { if (this._open) { this._open = null; this._seen = null; this._render(); } });
+      ["location-changed", "popstate"].forEach((ev) => window.addEventListener(ev, this._onNav));
+    }
+    disconnectedCallback() {
+      clearInterval(this._tick);
+      this._open = null; this._seen = null;
+      ["location-changed", "popstate"].forEach((ev) => window.removeEventListener(ev, this._onNav));
+    }
+
+    _t() { return PSTR[(this._hass?.locale?.language || this._hass?.language || "en").slice(0, 2)] || PSTR.en; }
+    _lang() { return this._hass.locale?.language || this._hass.language || "it"; }
+    _st(id) { return id ? this._hass.states[id] : undefined; }
+    _val(id) { const s = this._st(id)?.state; return s == null || PBAD.includes(s) ? null : s; }
+    _ids() {
+      const c = this._config, out = [c.person, c.todo?.entity];
+      c.batteries.forEach((b) => out.push(b.entity, b.state_entity));
+      c.calendars.forEach((x) => out.push(x.entity));
+      c.services.forEach((x) => out.push(x.entity, x.switch_entity));
+      if (c.server) out.push(c.server.status_entity, c.server.problem_entity, ...(c.server.facts || []).map((f) => f.entity));
+      if (c.printer) Object.entries(c.printer).forEach(([k, v]) => { if (k.endsWith("_entity")) out.push(v); else if (k === "slots") out.push(...v); });
+      return out.filter(Boolean);
+    }
+
+    /* ---------- impegni ---------- */
+    _loadEvents() {
+      const h = this._hass, c = this._config, cals = c.calendars.filter((x) => h.states[x.entity]);
+      if (!cals.length) { this._events = []; return; }
+      const key = cals.map((x) => { const s = h.states[x.entity]; return `${x.entity}:${s.state}:${s.attributes.start_time || ""}:${s.attributes.message || ""}`; }).join("|") + Math.floor(Date.now() / 600000);
+      if (key === this._calKey) return;
+      this._calKey = key;
+      const days = Number(c.days) || 7, limit = Date.now() + days * 864e5;
+      /* la lettura richiede un attimo: intanto si mostrano gli impegni già letti (anche dalla Home) o, per i calendari
+         che non ne hanno, il prossimo scritto negli attributi: la pagina nasce già dell'altezza giusta */
+      if (!this._events?.length) {
+        const saved = savedCal(h);
+        this._events = cals.flatMap((x) => {
+          const a = h.states[x.entity].attributes, cut = (v) => (a.all_day ? String(v).slice(0, 10) : v);
+          const old = this._parse((Array.isArray(saved[x.entity]) ? saved[x.entity] : []).map((e) => ({ ...e, cal: x })));
+          const list = old.length || !a.start_time ? old : this._parse([{ summary: a.message, start: cut(a.start_time), end: cut(a.end_time), cal: x }]);
+          return list.filter((e) => e.s < limit);
+        });
+      }
+      /* se la lettura non riesce restano quelli già mostrati */
+      h.callWS({ type: "call_service", domain: "calendar", service: "get_events", target: { entity_id: cals.map((x) => x.entity) }, service_data: { duration: { days } }, return_response: true })
+        .then((r) => {
+          const resp = r?.response || {};
+          keepCal(h, resp);
+          if (key !== this._calKey) return;
+          this._events = cals.flatMap((x) => (resp[x.entity]?.events || []).map((e) => ({ summary: e.summary, start: e.start, end: e.end, cal: x })));
+          this._seen = null; this._render();
+        })
+        .catch(() => {});
+    }
+    _agenda() { return this._parse(this._events || []); }
+    _parse(list) {
+      const parse = (v) => (String(v).length <= 10 ? new Date(`${v}T00:00:00`) : new Date(String(v).replace(" ", "T")));
+      const now = Date.now();
+      return list.map((x) => ({ ...x, s: parse(x.start), e: parse(x.end || x.start), all: String(x.start).length <= 10 }))
+        .filter((x) => !isNaN(x.s) && x.e.getTime() > now).sort((a, b) => a.s - b.s);
+    }
+    _hour(d) { return d.toLocaleTimeString(this._lang(), { hour: "numeric", minute: "2-digit" }); }
+    _dayName(d) {
+      const t = this._t(), n = new Date(), k = (x, p = 0) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + p).getTime();
+      if (k(d) === k(n)) return t.today;
+      if (k(d) === k(n, 1)) return t.tomorrow;
+      const w = d.toLocaleDateString(this._lang(), { weekday: "long" });
+      return w[0].toUpperCase() + w.slice(1);
+    }
+    _subtitle(ev) {
+      const t = this._t(), x = ev[0];
+      if (!x) return this._config.subtitle || t.profile;
+      const when = x.all ? this._dayName(x.s < new Date() ? new Date() : x.s) : x.s <= new Date() ? t.now : t.at(this._dayName(x.s), this._hour(x.s));
+      return `${when}: ${x.summary || ""}`;
+    }
+
+    /* ---------- riquadri ---------- */
+    _who() {
+      const c = this._config, t = this._t(), p = this._st(c.person), s = p?.state;
+      const where = !p || PBAD.includes(s) ? t.nowhere : s === "home" ? t.home : s === "not_home" ? t.away : s;
+      const pic = p?.attributes.entity_picture, name = c.title || p?.attributes.friendly_name || "";
+      const bats = c.batteries.map((b) => {
+        const v = num(this._hass, b.entity);
+        const chg = /^(charging|on)$/i.test(this._st(b.state_entity)?.state || "");
+        return `<span class="bat" style="--k:var(--${v != null && v <= 20 && !chg ? "red" : "ok"})">${picon(b.icon, "phone")}<span>${esc(b.name || this._st(b.entity)?.attributes.friendly_name || "")}${chg ? ` <small>${t.charging}</small>` : ""}</span><em>${v == null ? "–" : `${Math.round(v)}%`}</em><span class="bar"><i style="width:${v == null ? 0 : Math.min(100, Math.max(0, v))}%"></i></span></span>`;
+      }).join("");
+      return `<button class="card who" data-a="person"><span class="av" style="--k:${s === "home" ? "var(--ok)" : "var(--mut)"};${pic ? `background-image:url('${esc(String(pic).replace(/'/g, "%27"))}')` : ""}">${pic ? "" : esc(name.slice(0, 1))}</span><span class="bats"><b>${esc(where)}</b>${bats}</span></button>`;
+    }
+    _agendaHtml(ev) {
+      const t = this._t(), c = this._config;
+      if (!ev.length) return "";
+      const rows = ev.slice(0, Number(c.max_events) || 3).map((x) => {
+        const d = x.s < new Date() ? new Date() : x.s;
+        const cal = x.cal.name || this._st(x.cal.entity)?.attributes.friendly_name || "";
+        return `<span class="li"><span class="day">${esc(d.toLocaleDateString(this._lang(), { weekday: "short" }))}<b>${d.getDate()}</b></span><span class="dot" style="--k:${esc(x.cal.color || "var(--blue)")}"></span><span class="x"><b>${esc(x.summary)}</b><small>${esc([x.all ? t.allday : x.s <= new Date() ? t.now : this._hour(x.s), cal].filter(Boolean).join(", "))}</small></span></span>`;
+      }).join("");
+      return `<h3>${t.agenda}</h3><button class="card list" data-a="calendar">${rows}</button>`;
+    }
+    _todo() {
+      const d = this._config.todo, t = this._t();
+      if (!d?.entity) return "";
+      return `<button class="card" data-a="todo"><span class="row"><span class="ic" style="--k:var(--blue)">${PI.todo}</span><span class="t"><b>${esc(d.name || t.todo)}</b>${d.subtitle ? `<small>${esc(d.subtitle)}</small>` : ""}</span><span class="num">${esc(this._val(d.entity) ?? "–")}</span></span></button>`;
+    }
+    _fact(n, v) { return `<span><small>${esc(n)}</small><b>${esc(v)}</b></span>`; }
+    _printer() {
+      const p = this._config.printer, t = this._t();
+      if (!p?.status_entity) return "";
+      const raw = this._st(p.status_entity)?.state ?? "unavailable";
+      const s = this._st(p.online_entity)?.state === "off" ? "offline" : raw;
+      const gone = ["offline", ...PBAD].includes(s);
+      const busy = ["running", "prepare", "init", "slicing", "pause"].includes(s);
+      const bad = !gone && [p.error_entity, p.alert_entity].find((id) => this._st(id)?.state === "on");
+      const k = bad ? "red" : s === "pause" ? "heat" : busy ? "ok" : "mut";
+      const job = this._val(p.job_entity), pct = num(this._hass, p.progress_entity);
+      const sub = [];
+      if (bad) sub.push(`<small class="bad wrap">${esc(this._st(bad).attributes["1-Error"] || t.perr)}</small>`);
+      if (busy && job) sub.push(`<small>${esc(job)}</small>`);
+      if (!busy && !gone && !bad && job) sub.push(`<small>${esc(s === "idle" ? job : t.last(job, s === "finish"))}</small>`);
+      const end = new Date(this._val(p.end_entity) || NaN), la = num(this._hass, p.layer_entity), lb = num(this._hass, p.layers_entity);
+      if (s === "running" && !bad && !isNaN(end)) sub.push(`<small>${esc(`${t.ends} ${t.at(this._dayName(end) === t.today ? "" : this._dayName(end).toLowerCase(), this._hour(end)).trim()}`)}</small>`);
+      else if (busy && la != null && lb) sub.push(`<small>${esc(t.layer(la, lb))}</small>`);
+      const img = busy && this._val(p.image_entity) ? this._st(p.image_entity).attributes.entity_picture : "";
+      const deg = (id) => { const v = gone ? null : num(this._hass, id); return v == null ? "–" : `${Math.round(v)}°`; };
+      const hum = num(this._hass, p.humidity_entity);
+      const facts = [p.nozzle_entity && this._fact(t.nozzle, deg(p.nozzle_entity)), p.bed_entity && this._fact(t.bed, deg(p.bed_entity)), p.chamber_entity && this._fact(t.chamber, deg(p.chamber_entity)), p.humidity_entity && `<span><small>${esc(p.humidity_name || "AMS")}</small><b class="hum" aria-label="${hum == null ? "–" : esc(t.hum(Math.round(hum)))}">${PI.drop}${hum == null ? "–" : `${Math.round(hum)}%`}</b></span>`].filter(Boolean).join("");
+      const slots = (p.slots || []).map((id) => {
+        const x = this._st(id), a = x?.attributes || {};
+        if (!x || PBAD.includes(x.state) || a.empty) return `<span class="v"><i></i>${x && a.empty ? t.empty : "–"}</span>`;
+        const col = /^#[0-9a-f]{6}/i.test(a.color || "") ? a.color.slice(0, 7) : "transparent";
+        /* senza etichetta RFID la bobina dà 0: vuol dire «non si sa» */
+        return `<span class="${a.active ? "u" : ""}"><i style="--f:${col}"></i>${esc(a.type || x.state)}${a.remain > 0 ? `<small>${Math.round(a.remain)}%</small>` : ""}</span>`;
+      }).join("");
+      /* asciugatura del filamento: va avanti anche a stampante ferma */
+      let dry = "";
+      if (!gone && this._st(p.drying_entity)?.state === "on") {
+        const hours = (id) => { const v = num(this._hass, id); return v == null ? null : /^min/i.test(this._st(id).attributes.unit_of_measurement || "") ? v / 60 : v; };
+        const left = hours(p.drying_remaining_entity), all = hours(p.drying_total_entity), m = left == null ? null : Math.round(left * 60);
+        const now = num(this._hass, p.drying_temperature_entity), to = num(this._hass, p.drying_target_entity);
+        const temp = now == null ? "" : to ? t.of(Math.round(now), Math.round(to)) : `${Math.round(now)}°`;
+        const time = !m ? "" : t.left(m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`);
+        dry = `<span class="dry"><b>${esc([t.drying, this._val(p.drying_filament_entity)].filter(Boolean).join(" "))}</b><small>${esc([temp, time].filter(Boolean).join(", "))}</small>${left != null && all ? `<span class="bar"><i style="width:${Math.min(100, Math.max(0, (1 - left / all) * 100))}%"></i></span>` : ""}</span>`;
+      }
+      const showP = busy && pct != null;
+      return `<h3>${esc(p.name || t.printer)}</h3><button class="card" data-a="printer"><span class="pr"><span class="th" style="--k:var(--${k})">${img ? `<img src="${esc(img)}" alt="">` : PI.cube}</span><span class="t"><b>${esc(t.st[s] || s)}</b>${sub.join("")}${showP ? `<span class="bar" style="--k:var(--${k})"><i style="width:${pct}%"></i></span>` : ""}</span>${showP ? `<span class="pct">${Math.round(pct)}%</span>` : ""}</span>${facts ? `<span class="facts">${facts}</span>` : ""}${dry}${slots ? `<span class="ams">${slots}</span>` : ""}</button>`;
+    }
+    _server() {
+      const c = this._config, s = c.server, t = this._t();
+      if (!s && !c.services.length) return "";
+      let out = `<h3>${esc(c.server_title || t.server)}</h3>`;
+      if (s) {
+        const bad = this._st(s.problem_entity)?.state === "on", txt = this._val(s.status_entity);
+        const facts = (s.facts || []).map((f) => { const v = num(this._hass, f.entity), u = f.unit ?? this._st(f.entity)?.attributes.unit_of_measurement ?? ""; return this._fact(f.name || "", v == null ? "–" : `${Math.round(v)}${u === "%" ? "" : " "}${u}`); }).join("");
+        out += `<button class="card" data-a="server"><span class="row"><span class="ic" style="--k:var(--${bad ? "red" : txt ? "ok" : "mut"})">${picon(s.icon, "rack")}</span><span class="t"><b>${esc(s.name || t.server)}</b><small class="${bad ? "bad" : ""}">${esc(txt || t.unav)}</small></span><span class="num">›</span></span>${facts ? `<span class="facts">${facts}</span>` : ""}</button>`;
+      }
+      return out + c.services.map((x, i) => this._service(x, i)).join("");
+    }
+    _in(l, s) { return [].concat(l ?? []).includes(s); }
+    _prompt(x) { const s = this._val(x.entity); return s && !this._in(x.busy_states, s) ? (x.prompts || []).find((p) => this._in(p.states, s)) : null; }
+    _service(x, i) {
+      const t = this._t(), s = this._val(x.entity), busy = this._in(x.busy_states, s), alert = this._in(x.alert_states, s);
+      const on = x.switch_entity ? this._st(x.switch_entity)?.state === "on" : this._in(x.on_states ?? "on", s);
+      const p = this._prompt(x), open = p && this._open?.i === i;
+      const k = busy ? "heat" : alert ? "red" : this._in(x.on_states ?? "on", s) ? "ok" : "mut";
+      const ask = open ? `<div class="ask">${p.text ? `<p>${esc(p.text)}</p>` : ""}<div class="acts">${(p.buttons || []).map((b, j) => `<button data-a="run" data-i="${i}" data-j="${j}" style="--k:${["ok", "red", "heat", "blue"].includes(b.color) ? `var(--${b.color})` : esc(b.color || "var(--blue)")}">${esc(b.name)}</button>`).join("")}<button data-a="ask" data-i="${i}" style="--k:var(--mut)">${t.cancel}</button></div></div>` : "";
+      return `<div class="card"><button class="row" data-a="ask" data-i="${i}" aria-expanded="${!!open}"><span class="ic${busy ? " busyic" : ""}" style="--k:var(--${k})">${picon(x.icon, "rack")}</span><span class="t"><b>${esc(x.name || this._st(x.entity)?.attributes.friendly_name || "")}</b><small class="${alert ? "bad" : ""}">${esc(s ? s + (busy ? "…" : "") : t.unav)}</small></span><span class="tg${on ? " on" : ""}${busy ? " busy" : ""}"><i></i></span></button>${ask}</div>`;
+    }
+
+    _render() {
+      const h = this._hass, c = this._config;
+      if (!h || !c || !this.shadowRoot) return;
+      const seen = [h.themes?.darkMode, h.locale?.language, ...this._ids().map((id) => h.states[id])];
+      if (this._seen && this._seen.length === seen.length && seen.every((x, i) => x === this._seen[i])) return;
+      this._seen = seen;
+      this._loadEvents();
+      /* se lo stato cambia con la conferma aperta, i pulsanti cambierebbero sotto il dito: si chiude */
+      if (this._open && this._val(c.services[this._open.i]?.entity) !== this._open.s) this._open = null;
+      const ev = this._agenda(), mt = Number(c.margin_top) || 0;
+      const name = c.title || this._st(c.person)?.attributes.friendly_name || "";
+      const html = `<style>${PCSS}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}${mt ? `@media(max-width:767px){.pg{margin-top:${mt}px}}` : ""}</style><div class="pg" data-scheme="${h.themes?.darkMode ? "dark" : "light"}">${c.show_title === false ? "" : `<div class="hd${c.title_phone_only ? " phone" : ""}"><h2>${esc(name)}</h2><p>${esc(this._subtitle(ev))}</p></div>`}${this._who()}${this._agendaHtml(ev)}${this._todo()}${this._printer()}${this._server()}</div>`;
+      if (html === this._html) return;
+      this._html = html;
+      this.shadowRoot.innerHTML = html;
+    }
+
+    _click(e) {
+      const el = e.target.closest?.("[data-a]"), c = this._config;
+      if (!el) return;
+      const { a, i, j } = el.dataset, info = { action: "more-info" };
+      const haptic = (d) => this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: d }));
+      if (a === "ask") {
+        const n = Number(i), x = c.services[n];
+        this._open = this._open?.i === n || !this._prompt(x) ? null : { i: n, s: this._val(x.entity) };
+        haptic("light");
+        this._seen = null; this._render();
+        return;
+      }
+      if (a === "run") {
+        const x = c.services[Number(i)], b = this._prompt(x)?.buttons?.[Number(j)];
+        const ok = this._open?.s === this._val(x.entity);
+        this._open = null; this._seen = null; this._render();
+        if (b && ok) this._fire(x.entity, b.tap_action, "medium");
+        return;
+      }
+      if (a === "person") this._fire(c.person, c.person_tap_action || info);
+      if (a === "calendar") this._fire(c.calendars[0]?.entity, c.calendar_tap_action || info);
+      if (a === "todo") this._fire(c.todo.entity, c.todo.tap_action || info);
+      if (a === "printer") this._fire(c.printer.camera_entity || c.printer.status_entity, c.printer.tap_action || info);
+      if (a === "server") this._fire(c.server.status_entity, c.server.tap_action || info);
+    }
+    _fire(entity, action, haptic = "light") {
+      if (!action || action.action === "none") return;
+      this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: haptic }));
+      this.dispatchEvent(new CustomEvent("hass-action", { bubbles: true, composed: true, detail: { config: { entity, tap_action: action }, action: "tap" } }));
+    }
+
+    static getConfigForm() {
+      return {
+        schema: [
+          { name: "person", required: true, selector: { entity: { domain: "person" } } },
+          { name: "title", selector: { text: {} } },
+          { name: "margin_top", selector: { number: { min: -80, max: 40, step: 1, unit_of_measurement: "px", mode: "box" } } },
+          { name: "max_events", selector: { number: { min: 1, max: 10, step: 1, mode: "box" } } },
+          ...["batteries", "calendars", "todo", "printer", "server", "services"].map((name) => ({ name, selector: { object: {} } })),
+        ],
+        computeLabel: (s) => LABELS[s.name] || s.name,
+      };
+    }
+    static getStubConfig(h) { return { person: Object.keys(h?.states || {}).find((id) => id.startsWith("person.")) || "person.me" }; }
+  }
+  Object.assign(LABELS, { person: "Persona / Person", max_events: "Impegni mostrati / Events shown", batteries: "Batterie / Batteries", calendars: "Calendari / Calendars", todo: "Lista da fare / To-do list", printer: "Stampante 3D / 3D printer", server: "Server", services: "Servizi con conferma / Services with confirmation" });
+  if (!customElements.get(PTAG)) customElements.define(PTAG, GlassProfileCard);
+  window.customCards.push({ type: PTAG, name: "Glass Profile Card", description: "A person's page: photo, device batteries, next events, to-do count, 3D printer and servers.", preview: false });
+
+  /* ================= glass-lights-on-card: le luci accese, dalla più recente =================
+     Si disegna subito, insieme al resto del pop-up: le card calcolate (auto-entities) arrivano un attimo dopo
+     e spingono giù tutto quello che hanno sotto. */
+  const LTAG = "glass-lights-on-card";
+  const LSTR = {
+    it: { now: "Accesa ora", min: (m) => `Accesa da ${m} min`, hour: (h, m) => `Accesa da ${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}` },
+    en: { now: "Just turned on", min: (m) => `On for ${m} min`, hour: (h, m) => `On for ${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}` },
+  };
+  const LCSS = `
+:host{display:block}:host([hidden]){display:none}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--grid-card-gap,8px)}
+ha-card{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:8px;align-items:center;padding:10px;box-sizing:border-box;height:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(253,216,53,.2);color:var(--yellow,#fdd835);--mdc-icon-size:18px}
+b,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b{font-size:13px;font-weight:600;line-height:18px;color:var(--primary-text-color)}
+small{font-size:11px;font-weight:500;line-height:16px;color:var(--secondary-text-color)}
+small.late{color:#ef6c00}
+`;
+  class GlassLightsOnCard extends HTMLElement {
+    constructor() { super(); this.connectedWhileHidden = true; }
+    setConfig(config) {
+      if (!config || !(config.group || config.entities)) throw new Error("group or entities is required");
+      this._config = { exclude: [], late_minutes: {}, ...config };
+      if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+      this._sig = null;
+      this._render();
+    }
+    set hass(h) { this._hass = h; this._render(); }
+    getCardSize() { return 2; }
+    getGridOptions() { return { columns: 12, rows: "auto" }; }
+    connectedCallback() { clearInterval(this._tick); this._tick = setInterval(() => this._render(), 15000); this._render(); }
+    disconnectedCallback() { clearInterval(this._tick); }
+
+    _render() {
+      const h = this._hass, c = this._config;
+      if (!h || !c || !this.shadowRoot) return;
+      const t = LSTR[(h.locale?.language || h.language || "en").slice(0, 2)] || LSTR.en;
+      const on = [].concat(c.entities || h.states[c.group]?.attributes.entity_id || []).filter((id) => !c.exclude.includes(id) && h.states[id]?.state === "on")
+        .map((id) => ({ id, s: h.states[id], at: Date.parse(h.states[id].last_changed) })).sort((a, b) => b.at - a.at);
+      const html = on.map(({ id, s, at }) => {
+        const m = Math.max(0, Math.floor((Date.now() - at) / 60000)), late = c.late_minutes[id] && m >= c.late_minutes[id];
+        return `<ha-card data-id="${esc(id)}" role="button" tabindex="0"><span class="ic"><ha-state-icon></ha-state-icon></span><span><b>${esc(s.attributes.friendly_name || id)}</b><small class="${late ? "late" : ""}">${m < 1 ? t.now : m < 60 ? t.min(m) : t.hour(Math.floor(m / 60), m % 60)}</small></span></ha-card>`;
+      }).join("");
+      if (html !== this._sig) {
+        this._sig = html;
+        this.shadowRoot.innerHTML = `<style>${LCSS}</style><div class="g">${html}</div>`;
+        this.shadowRoot.querySelectorAll("ha-card").forEach((el) => this._wire(el));
+      }
+      this.shadowRoot.querySelectorAll("ha-card").forEach((el) => { const i = el.querySelector("ha-state-icon"); i.hass = h; i.stateObj = h.states[el.dataset.id]; });
+      if (this.hidden !== !on.length) {
+        this.hidden = !on.length;
+        this.dispatchEvent(new CustomEvent("card-visibility-changed", { bubbles: true, composed: true, detail: { value: !this.hidden } }));
+      }
+    }
+    _wire(el) {
+      const entity = el.dataset.id;
+      const fire = (kind) => {
+        this.dispatchEvent(new CustomEvent("haptic", { bubbles: true, composed: true, detail: kind === "hold" ? "heavy" : "light" }));
+        this.dispatchEvent(new CustomEvent("hass-action", { bubbles: true, composed: true, detail: { config: { entity, tap_action: { action: "toggle" }, hold_action: { action: "more-info" } }, action: kind } }));
+      };
+      let timer = null, held = false;
+      const stop = () => { clearTimeout(timer); timer = null; };
+      el.addEventListener("pointerdown", () => { held = false; stop(); timer = setTimeout(() => { held = true; fire("hold"); }, HOLD_MS); });
+      /* lo scorrimento del pop-up manda pointercancel: niente pressione lunga per sbaglio */
+      ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => el.addEventListener(ev, stop));
+      el.addEventListener("click", () => { if (!held) fire("tap"); held = false; });
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire("tap"); } });
+      el.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    static getConfigForm() {
+      return { schema: [{ name: "group", selector: { entity: { domain: ["light", "group"] } } }, { name: "exclude", selector: { entity: { multiple: true } } }, { name: "late_minutes", selector: { object: {} } }], computeLabel: (s) => LABELS[s.name] || s.name };
+    }
+    static getStubConfig(h) { return { group: Object.keys(h?.states || {}).find((id) => id.startsWith("light.") && h.states[id].attributes.entity_id) || "light.all" }; }
+  }
+  Object.assign(LABELS, { group: "Gruppo di luci / Light group", exclude: "Luci escluse / Excluded lights", late_minutes: "Minuti dopo cui diventa arancione / Minutes before it turns orange" });
+  if (!customElements.get(LTAG)) customElements.define(LTAG, GlassLightsOnCard);
+  window.customCards.push({ type: LTAG, name: "Glass Lights On Card", description: "The lights that are on in a group, most recent first, drawn at once.", preview: false });
 
   console.info(`%c GLASS-HOME-CARD %c ${VERSION} `, "background:#7a5ae0;color:#fff;border-radius:3px 0 0 3px", "background:#eee;color:#333;border-radius:0 3px 3px 0");
 })();
