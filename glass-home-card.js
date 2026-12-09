@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.22.2";
+  const VERSION = "0.24.0";
   const HOLD_MS = 600;
 
   const STR = {
@@ -22,7 +22,7 @@
       enter: "Entra", leave: "Esci", enterBox: "Entra box", leaveBox: "Esci box", running: "Giro in corso",
       gMorning: "Buongiorno", gAfternoon: "Buon pomeriggio", gEvening: "Buonasera", gNight: "Buonanotte",
       alarm: "Antifurto", athome: "a casa", away: "fuori",
-      powerOut: "Manca la corrente", runtime: "autonomia", emptyDisarmed: "Nessuno in casa e antifurto spento", oneLightEmpty: "1 luce accesa a casa vuota", lightsEmpty: "{n} luci accese a casa vuota",
+      doorbell: "Stanno citofonando", powerOut: "Manca la corrente", runtime: "autonomia", emptyDisarmed: "Nessuno in casa e antifurto spento", oneLightEmpty: "1 luce accesa a casa vuota", lightsEmpty: "{n} luci accese a casa vuota",
       allday: "Tutto il giorno", tomorrow: "domani", noevents: "Nessun impegno", more: "+%s questa settimana",
     },
     en: {
@@ -34,7 +34,7 @@
       enter: "Enter", leave: "Leave", enterBox: "Enter by car", leaveBox: "Leave by car", running: "Trip in progress",
       gMorning: "Good morning", gAfternoon: "Good afternoon", gEvening: "Good evening", gNight: "Good night",
       alarm: "Alarm", athome: "at home", away: "away",
-      powerOut: "Power is out", runtime: "battery", emptyDisarmed: "Nobody home and the alarm is off", oneLightEmpty: "1 light on in an empty home", lightsEmpty: "{n} lights on in an empty home",
+      doorbell: "Someone is at the door", powerOut: "Power is out", runtime: "battery", emptyDisarmed: "Nobody home and the alarm is off", oneLightEmpty: "1 light on in an empty home", lightsEmpty: "{n} lights on in an empty home",
       allday: "All day", tomorrow: "tomorrow", noevents: "Nothing planned", more: "+%s this week",
     },
   };
@@ -229,6 +229,10 @@
 .wrap[data-scheme="dark"] .hi p.alert{color:#ff7a75}
 /* pillole */
 .pills{display:flex;gap:8px;flex-wrap:wrap}
+/* con sei pillole: sempre su una riga, si accorcia il testo più lungo */
+.pills.many{gap:6px;flex-wrap:nowrap}.pills.many .pill{flex:none;padding:0 10px 0 8px}.pills.many .pill.long{min-width:0;flex:0 1 auto}.pills.many .pill.solo{padding:0}.pills.many ha-icon{flex:none}.pills.many span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ringing{animation:gh-ringing 1s ease-in-out infinite}@keyframes gh-ringing{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.ringing{animation:none}}
 .pill{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 9px;border-radius:17px;font-size:13.5px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s;box-sizing:border-box}
 .pill.solo{padding:0;width:38px;justify-content:center}
 .pill ha-icon{--mdc-icon-size:19px;color:var(--c)}
@@ -702,6 +706,9 @@
   const WASHER_FAV = ["Eco 40-60", "Cotone", "Misti", "Rapido 57'", "Express 15'", "Delicati"];
   /* durata totale del lavaggio: il tempo rimanente più alto visto da quando è partito (serve per l'anello) */
   const WASH_MAX = {};
+  /* premuto Avvia la lavatrice rimanda per un paio di secondi il programma di prima: si tiene quello scelto
+     finché non è partita davvero con quello (al massimo WASH_HOLD_MS) */
+  const WASH_HOLD = {}, WASH_HOLD_MS = 15000;
   const washerModel = (h, c, now) => {
     const T = wstr(h), ids = washerIds(c);
     const st = (k) => h.states[ids[k]]?.state;
@@ -735,7 +742,10 @@
     const leftTxt = left != null ? AT.min(Math.round(left)) : "";
     const end = running && left != null && k !== "paused" ? new Date(now + left * 60000) : null;
     const doneAt = k === "done" && h.states[ids.state] ? hhmm(new Date(h.states[ids.state].last_changed)) : "";
-    const tempV = st("stemp"), spinV = st("sspin"), prog = BAD.includes(st("sprog")) ? st("prog") : st("sprog");
+    const held = WASH_HOLD[key];
+    if (held && (now >= held.until || offline || (running && st("sprog") === held.prog))) delete WASH_HOLD[key];
+    const hold = WASH_HOLD[key]?.prog;
+    const tempV = st("stemp"), spinV = st("sspin"), prog = hold ?? (BAD.includes(st("sprog")) ? st("prog") : st("sprog"));
     const tempTxt = BAD.includes(tempV) ? "" : tempV === "0" ? T.cold : `${tempV}°`;
     const spinTxt = BAD.includes(spinV) ? "" : spinV === "0" ? T.noSpin : spinV;
     const remote = st("remote") === "on";
@@ -753,7 +763,7 @@
     }[k];
     const short = { run: T.homeRun(phName, leftTxt), paused: T.homePause, done: T.homeDone, error: T.homeErr, delayed: T.homeDelay(delayLeft ? AT.min(Math.round(delayLeft)) : "") }[k] || "";
     const alert = k === "error";
-    return { ids, T, k, running, offline, alert, remote, phIdx, phName, left, leftTxt, end: end ? hhmm(end) : "", doneAt, rinses, prog, tempV, spinV, tempTxt, spinTxt,
+    return { ids, T, k, running, offline, alert, remote, phIdx, phName, left, leftTxt, end: end ? hhmm(end) : "", doneAt, rinses, prog, hold, tempV, spinV, tempTxt, spinTxt,
       weight: num(h, ids.weight), energy: num(h, ids.energy), detail, short, chip, color,
       mini: running || k === "done" || k === "error" || k === "delayed",
       wake: running ? 60000 - (now % 60000) + 500 : 0,
@@ -900,7 +910,7 @@
       ["temperature_entity", "humidity_entity", "covers_open_entity", "covers_slit_entity", "solar_power_entity", "solar_energy_entity", "person_1", "person_2"].forEach((k) => c[k] && ids.push(c[k]));
       for (let i = 1; i <= 4; i++) ["script", "name_entity"].forEach((k) => c[`scene_${i}_${k}`] && ids.push(c[`scene_${i}_${k}`]));
       (c.calendar_card?.entities || []).forEach((e) => ids.push(typeof e === "string" ? e : e.entity));
-      ["tip_1_entity", "tip_2_entity", "greeting_entity", "alarm_entity", "scenes_active_since", "power_fail_entity", "ups_status_entity", "ups_runtime_entity", "lights_entity"].forEach((k) => c[k] && ids.push(c[k]));
+      ["tip_1_entity", "tip_2_entity", "greeting_entity", "alarm_entity", "scenes_active_since", "power_fail_entity", "ups_status_entity", "ups_runtime_entity", "lights_entity", "doorbell_entity"].forEach((k) => c[k] && ids.push(c[k]));
       (c.alert_entities || []).forEach((e) => ids.push(e));
       this._list(c.activity_entities).forEach((e) => ids.push(e));
       if (c.activity_owner_entity) ids.push(c.activity_owner_entity);
@@ -995,15 +1005,18 @@
       /* saluto */
       if (c.show_greeting) {
         const g = this._greeting();
-        out.push(`<div class="hi" ${act("greeting", c.greeting_tap_action, c.greeting_hold_action)}><h2>${esc(g.title)}</h2>${g.sub ? `<p${g.alert ? ' class="alert"' : g.accent ? ' class="accent"' : ""}>${esc(g.sub)}</p>` : ""}</div>`);
+        /* mentre suona il citofono la riga sotto dice solo quello e il tocco porta a rispondere */
+        const ring = this._ringing();
+        if (ring) Object.assign(g, { sub: c.doorbell_text || this._t("doorbell"), alert: true });
+        out.push(`<div class="hi" ${act("greeting", (ring && c.doorbell_tap_action) || c.greeting_tap_action, ring ? null : c.greeting_hold_action)}><h2>${esc(g.title)}</h2>${g.sub ? `<p${g.alert ? ` class="alert${ring ? " ringing" : ""}"` : g.accent ? ' class="accent"' : ""}>${esc(g.sub)}</p>` : ""}</div>`);
       }
       /* pillole */
       const pills = [];
       for (let i = 1; i <= 6; i++) {
         const p = this._pill(i);
-        if (p) pills.push(`<div class="pill surf${p.text === "" ? " solo" : ""}${p.alert ? " alert" : ""}" style="--c:${p.color}" ${act("pill" + i, c[`pill_${i}_tap_action`] || { action: "more-info" }, null, p.entity)}><ha-icon icon="${esc(p.icon)}"></ha-icon>${p.text !== "" ? `<span>${esc(p.text)}</span>` : ""}</div>`);
+        if (p) pills.push(`<div class="pill surf${p.text === "" ? " solo" : ""}${p.alert ? " alert" : ""}${p.ring ? " ringing" : ""}${String(p.text).length > 3 ? " long" : ""}" style="--c:${p.color}" ${act("pill" + i, c[`pill_${i}_tap_action`] || { action: "more-info" }, null, p.entity)}><ha-icon icon="${esc(p.icon)}"></ha-icon>${p.text !== "" ? `<span>${esc(p.text)}</span>` : ""}</div>`);
       }
-      if (pills.length) out.push(`<div class="pills">${pills.join("")}</div>`);
+      if (pills.length) out.push(`<div class="pills${pills.length > 5 ? " many" : ""}">${pills.join("")}</div>`);
       /* meteo */
       /* meteo: una card esterna (di solito la Animated Weather Card) incorporata così com'è;
          la card decide altezza e angoli e ci appoggia sopra il consiglio del momento */
@@ -1115,13 +1128,22 @@
       const scenes = [];
       let nextExpiry = 0;
       for (let i = 1; i <= 4; i++) {
-        const script = c[`scene_${i}_script`];
+        let script = c[`scene_${i}_script`];
         if (!script && !c[`scene_${i}_name`]) continue;
         if (c[`scene_${i}_only_home`] && !atHome) continue;
         let name = c[`scene_${i}_name`] || "";
-        let icon = c[`scene_${i}_icon`] || "mdi:palette-outline";
+        let icon = c[`scene_${i}_icon`] || "mdi:palette-outline", swap = false;
         const ne = c[`scene_${i}_name_entity`] && h.states[c[`scene_${i}_name_entity`]];
-        if (ne) {
+        /* scene_N_home_map: «notte=script.x|Nome|mdi:icona, …» → a chi è a casa, in quello stato,
+           il tasto diventa un altro script (fuori casa resta quello normale) */
+        if (ne && atHome && c[`scene_${i}_home_map`]) {
+          const hm = String(c[`scene_${i}_home_map`]).split(",").map((p) => p.split("=").map((x) => x.trim())).find((p) => p.length === 2 && p[0] === ne.state);
+          if (hm) {
+            const [s2, n2, i2] = hm[1].split("|").map((x) => x.trim());
+            if (s2 && h.states[s2]) { script = s2; name = n2 || h.states[s2].attributes.friendly_name || s2; if (i2) icon = i2; swap = !!i2; }
+          }
+        }
+        if (ne && !swap) {
           const f = h.formatEntityState ? h.formatEntityState(ne) : ne.state;
           name = name || f.charAt(0).toUpperCase() + f.slice(1);
           /* «mattino=mdi:weather-sunset-up, giorno=mdi:weather-sunny» */
@@ -1232,10 +1254,16 @@
       return { title: c.title || (name ? `${sal}, ${name}` : sal), sub, alert: alertSub && !!c.title, accent };
     }
 
+    _ringing() { const c = this._config; return !!c.doorbell_entity && this._hass.states[c.doorbell_entity]?.state === "on"; }
     _pill(i) {
       const h = this._hass, c = this._config;
       const ents = this._list(c[`pill_${i}_entity`]).filter((e) => h.states[e]);
       if (!ents.length) return null;
+      /* citofono: solo l'icona, grigia a riposo e rossa che pulsa mentre suona */
+      if (ents[0] === c.doorbell_entity) {
+        const ring = this._ringing();
+        return { entity: ents[0], icon: c[`pill_${i}_icon`] || "mdi:doorbell-video", text: "", color: "var(--gh-mut)", alert: ring, ring };
+      }
       const s0 = h.states[ents[0]], dom = ents[0].split(".")[0], dc = s0.attributes.device_class;
       const grey = "var(--gh-mut)";
       let icon = c[`pill_${i}_icon`], text = c[`pill_${i}_text`] ?? null, color = grey, alert = false;
@@ -1553,6 +1581,7 @@
           { name: `scene_${i}_color`, selector: { text: {} } },
           { name: `scene_${i}_icon_map`, selector: { text: {} } },
           { name: `scene_${i}_only_home`, selector: { boolean: {} } },
+          { name: `scene_${i}_home_map`, selector: { text: {} } },
           { name: `scene_${i}_highlight`, selector: { boolean: {} } },
         ],
       });
@@ -1586,6 +1615,9 @@
             { name: "alarm_names", selector: { text: {} } },
             { name: "alert_entities", selector: { entity: { multiple: true } } },
             { name: "alert_names", selector: { text: {} } },
+            { name: "doorbell_entity", selector: { entity: { domain: "binary_sensor" } } },
+            { name: "doorbell_text", selector: { text: {} } },
+            { name: "doorbell_tap_action", selector: { ui_action: {} } },
             { name: "lights_entity", selector: { entity: { domain: "light" } } },
             { name: "power_fail_entity", selector: { entity: { domain: "binary_sensor" } } },
             { name: "ups_status_entity", selector: { entity: { domain: "sensor" } } },
@@ -1687,7 +1719,7 @@
     scene_trigger: "Avvio / Run with", all_tap_action: "«Tutti» / «All»",
     show_greeting: "Mostra il saluto / Show greeting", title: "Titolo fisso al posto del saluto (altre viste) / Fixed title instead of the greeting", subtitle_ok: "Sottotitolo quando non c'è niente da dire / Subtitle when all is fine", subtitle_entity: "Sottotitolo preso da un sensore / Subtitle from a sensor", subtitle_accent_entity: "Sottotitolo in arancio quando è acceso / Orange subtitle while on", greeting_entity: "Fascia oraria / Time-of-day entity",
     greeting_map: "Saluto per stato: mattino=Buongiorno, … / Greeting per state", alarm_entity: "Antifurto / Alarm",
-    alarm_names: "Nomi antifurto: armed_home=No Box, … / Alarm state names", alert_entities: "Avvisi nel sottotitolo / Alerts in the subtitle", alert_names: "Testi avvisi: entità=Testo, … / Alert texts", lights_entity: "Gruppo luci (accese a casa vuota) / Lights group", power_fail_entity: "Guasto rete / Power failure", ups_status_entity: "Stato UPS / UPS status", ups_runtime_entity: "Autonomia UPS / UPS runtime", subtitle_people: "Mostra l'altra persona / Show the other person",
+    alarm_names: "Nomi antifurto: armed_home=No Box, … / Alarm state names", alert_entities: "Avvisi nel sottotitolo / Alerts in the subtitle", alert_names: "Testi avvisi: entità=Testo, … / Alert texts", doorbell_entity: "Citofono che suona / Ringing doorbell", doorbell_text: "Testo mentre suona / Text while ringing", doorbell_tap_action: "Tocco del saluto mentre suona / Greeting tap while ringing", lights_entity: "Gruppo luci (accese a casa vuota) / Lights group", power_fail_entity: "Guasto rete / Power failure", ups_status_entity: "Stato UPS / UPS status", ups_runtime_entity: "Autonomia UPS / UPS runtime", subtitle_people: "Mostra l'altra persona / Show the other person",
     greeting_tap_action: "Tocco / Tap", greeting_hold_action: "Pressione lunga / Hold",
     weather_card: "Card meteo (configurazione) / Weather card config", calendar_card: "Card calendario, sopra il meteo / Calendar card, above the weather", weather_height: "Altezza / Height", weather_layout: "Disposizione di meteo e calendario / Weather and calendar layout",
     climate_last: "Clima ed elettrodomestici sotto gli altri riquadri / Climate and appliances below the other tiles", appliances_name: "Nome della riga / Row name",
@@ -1698,7 +1730,7 @@
   for (let i = 1; i <= 6; i++) Object.assign(LABELS, { [`pill_${i}_entity`]: `Distintivo ${i} / Pill ${i}`, [`pill_${i}_icon`]: "Icona / Icon", [`pill_${i}_names`]: "Sigle di chi è aperto (entità=F, entità=D) / Short names of open ones", [`pill_${i}_tap_action`]: "Tocco / Tap" });
   for (let i = 1; i <= 4; i++) Object.assign(LABELS, {
     [`scene_${i}_script`]: "Script", [`scene_${i}_name`]: "Nome / Name", [`scene_${i}_name_entity`]: "Nome da entità / Name from entity",
-    [`scene_${i}_icon`]: "Icona / Icon", [`scene_${i}_color`]: "Colore (#e53935, red…) / Color", [`scene_${i}_icon_map`]: "Icona per stato: stato=mdi:icona, … / Icon per state",[`scene_${i}_only_home`]: "Solo a chi è a casa / Only when at home", [`scene_${i}_highlight`]: "In evidenza / Highlight",
+    [`scene_${i}_icon`]: "Icona / Icon", [`scene_${i}_color`]: "Colore (#e53935, red…) / Color", [`scene_${i}_icon_map`]: "Icona per stato: stato=mdi:icona, … / Icon per state",[`scene_${i}_only_home`]: "Solo a chi è a casa / Only when at home", [`scene_${i}_home_map`]: "A chi è a casa: stato=script.x|Nome|mdi:icona, … / For people at home", [`scene_${i}_highlight`]: "In evidenza / Highlight",
   });
 
 
@@ -2369,7 +2401,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       const A = astr(h), P = this._pend;
       const busy = w.running || w.k === "done" || w.k === "error";
       const sp = h.states[ids.sprog], opts = sp?.attributes.options || [];
-      const curP = busy ? w.prog : (P.wprog?.v ?? sp?.state);
+      const curP = busy ? w.prog : (P.wprog?.v ?? w.hold ?? sp?.state);
       const temps = h.states[ids.stemp]?.attributes.options || [], spins = h.states[ids.sspin]?.attributes.options || [];
       const curT = P.wtemp?.v ?? h.states[ids.stemp]?.state, curS = P.wspin?.v ?? h.states[ids.sspin]?.state;
       /* − e + passano all'opzione vera precedente o successiva; durante il lavaggio non si cambiano */
@@ -2443,7 +2475,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
         this._call("select", "select_option", { entity_id: id, option });
         rerender();
       };
-      root.querySelectorAll("[data-wprog]").forEach((b) => b.addEventListener("click", () => { this._swpick = false; pick("wprog", ids.sprog, b.dataset.wprog); }));
+      root.querySelectorAll("[data-wprog]").forEach((b) => b.addEventListener("click", () => { this._swpick = false; delete WASH_HOLD[ids.state]; pick("wprog", ids.sprog, b.dataset.wprog); }));
       root.querySelectorAll("[data-swpick]").forEach((b) => b.addEventListener("click", () => { this._swpick = !this._swpick; this._touchUnlock(); rerender(); }));
       root.querySelectorAll("[data-wtemp]").forEach((b) => b.addEventListener("click", () => b.dataset.wtemp && pick("wtemp", ids.stemp, b.dataset.wtemp)));
       root.querySelectorAll("[data-wspin]").forEach((b) => b.addEventListener("click", () => b.dataset.wspin && pick("wspin", ids.sspin, b.dataset.wspin)));
@@ -2454,7 +2486,14 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       }));
       root.querySelectorAll("[data-wact]").forEach((b) => b.addEventListener("click", () => {
         const a = b.dataset.wact;
-        if (a === "start") this._call("button", "press", { entity_id: ids.start });
+        if (a === "start") {
+          const prog = this._pend.wprog?.v ?? this._hass.states[ids.sprog]?.state;
+          if (prog && !BAD.includes(prog)) {
+            WASH_HOLD[ids.state] = { prog, until: Date.now() + WASH_HOLD_MS };
+            setTimeout(rerender, WASH_HOLD_MS + 100);
+          }
+          this._call("button", "press", { entity_id: ids.start });
+        }
         if (a === "stop") this._call("button", "press", { entity_id: ids.stop });
         if (a === "pause") this._call("switch", "turn_on", { entity_id: ids.pause });
         if (a === "resume") this._call("switch", "turn_off", { entity_id: ids.pause });
@@ -3640,7 +3679,7 @@ button:focus-visible{outline:2px solid var(--gh-heat);outline-offset:2px}
       let picker = "";
       if (canPick && this._pick) {
         const sp = h.states[ids.sprog], opts = sp?.attributes.options || [];
-        const curP = this._pend.wprog?.v ?? sp?.state;
+        const curP = this._pend.wprog?.v ?? w.hold ?? sp?.state;
         const favSrc = Array.isArray(c.washer_programs) && c.washer_programs.length ? c.washer_programs : WASHER_FAV;
         const fav = favSrc.filter((o) => opts.includes(o));
         const list = this._wmore ? [...fav, ...opts.filter((o) => !fav.includes(o))] : (BAD.includes(curP) || fav.includes(curP) ? fav : [curP, ...fav]);

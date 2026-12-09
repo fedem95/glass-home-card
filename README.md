@@ -35,6 +35,10 @@ alert_entities: [binary_sensor.front_door]
 alert_names: "binary_sensor.front_door=Front door open"
 pill_1_entity: [light.all_lights]
 pill_2_entity: [alarm_control_panel.home]
+# while it rings: red pulsing pill, text under the greeting, tap goes to the doorbell page
+doorbell_entity: binary_sensor.doorbell
+doorbell_tap_action: {action: navigate, navigation_path: /lovelace/doorbell}
+pill_3_entity: [binary_sensor.doorbell]
 calendar_card:
   type: custom:calendar-card-pro
   entities: [calendar.family]
