@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.24.0";
+  const VERSION = "0.24.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -349,9 +349,10 @@
     ["Bottom Heat Pluse Convection", "Ventilato + sotto", "Bottom heat + convection"], ["Bottom", "Riscaldamento inferiore", "Bottom heat"],
     ["Eco Convection", "Ventilato Eco", "Eco convection"], ["Air Sousvide", "Air Sous Vide", "Air sous vide"], ["keep_warm", "Mantieni caldo", "Keep warm"],
     ["plate_warm", "Riscalda piatto", "Plate warm"], ["Defrost", "Scongelamento", "Defrost"],
+    ["Upper Convection", "Ventilato", "Convection"], ["Upper Top Convection", "Ventilato + sopra", "Top heat + convection"], ["Upper Large Grill", "Grill", "Grill"],
     ["Lower Convection", "Ventilato", "Convection"], ["Lower Bottom Convection", "Ventilato + sotto", "Bottom heat + convection"], ["Lower Bottom", "Riscaldamento inferiore", "Bottom heat"],
   ];
-  const OVEN_HIDDEN = ["no_operation", "Steam Clean", "Autocook", "Lower Autocook"];
+  const OVEN_HIDDEN = ["no_operation", "Steam Clean", "Autocook", "Upper Autocook", "Lower Autocook"];
   const AST = {
     it: {
       appliances: "Elettrodomestici", allIdle: "Tutto fermo", oven: "Forno", ovenAlarm: "Forno in allarme", upper: "sopra", lower: "sotto", upperT: "Sopra", lowerT: "Sotto",
