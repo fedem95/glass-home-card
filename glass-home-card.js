@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.24.1";
+  const VERSION = "0.25.0";
   const HOLD_MS = 600;
 
   const STR = {
@@ -22,7 +22,7 @@
       enter: "Entra", leave: "Esci", enterBox: "Entra box", leaveBox: "Esci box", running: "Giro in corso",
       gMorning: "Buongiorno", gAfternoon: "Buon pomeriggio", gEvening: "Buonasera", gNight: "Buonanotte",
       alarm: "Antifurto", athome: "a casa", away: "fuori",
-      doorbell: "Stanno citofonando", powerOut: "Manca la corrente", runtime: "autonomia", emptyDisarmed: "Nessuno in casa e antifurto spento", oneLightEmpty: "1 luce accesa a casa vuota", lightsEmpty: "{n} luci accese a casa vuota",
+      doorbell: "Stanno citofonando", powerOut: "Manca la corrente", runtime: "autonomia", emptyDisarmed: "Nessuno in casa e antifurto spento", oneLightEmpty: "1 luce accesa a casa vuota", lightsEmpty: "{n} luci accese a casa vuota", powerOutS: "Senza corrente", emptyDisarmedS: "Casa vuota, antifurto spento", oneLightEmptyS: "1 luce accesa", lightsEmptyS: "{n} luci accese", allOk: "Tutto regolare", powerSince: (m) => `Manca la corrente da ${m} min`, powerSinceS: (m) => `Senza corrente da ${m} min`, ups: "UPS", openFor: (t, m) => `${t} da ${m} min`, alarmNow: "Allarme in corso", alarmMem: "Allarme", at: "alle", since: "dalle", washerEnd: (t) => `Fine lavatrice alle ${t}`, washerEndS: (t) => `Lavatrice ${t}`, washerPause: "Lavatrice in pausa", robotClean: (r) => (r ? `Il robot pulisce: ${r}` : "Il robot pulisce"), robotCleanS: (r) => (r ? `Robot: ${r}` : "Robot in pulizia"), robotPause: "Robot in pausa", isHome: "a casa", isAway: "fuori casa", doorbellAt: "Hanno citofonato",
       allday: "Tutto il giorno", tomorrow: "domani", noevents: "Nessun impegno", more: "+%s questa settimana",
     },
     en: {
@@ -34,7 +34,7 @@
       enter: "Enter", leave: "Leave", enterBox: "Enter by car", leaveBox: "Leave by car", running: "Trip in progress",
       gMorning: "Good morning", gAfternoon: "Good afternoon", gEvening: "Good evening", gNight: "Good night",
       alarm: "Alarm", athome: "at home", away: "away",
-      doorbell: "Someone is at the door", powerOut: "Power is out", runtime: "battery", emptyDisarmed: "Nobody home and the alarm is off", oneLightEmpty: "1 light on in an empty home", lightsEmpty: "{n} lights on in an empty home",
+      doorbell: "Someone is at the door", powerOut: "Power is out", runtime: "battery", emptyDisarmed: "Nobody home and the alarm is off", oneLightEmpty: "1 light on in an empty home", lightsEmpty: "{n} lights on in an empty home", powerOutS: "No power", emptyDisarmedS: "Empty home, alarm off", oneLightEmptyS: "1 light on", lightsEmptyS: "{n} lights on", allOk: "All good", powerSince: (m) => `Power out for ${m} min`, powerSinceS: (m) => `No power ${m} min`, ups: "UPS", openFor: (t, m) => `${t} for ${m} min`, alarmNow: "Alarm going off", alarmMem: "Alarm", at: "at", since: "since", washerEnd: (t) => `Washer done at ${t}`, washerEndS: (t) => `Washer ${t}`, washerPause: "Washer paused", robotClean: (r) => (r ? `Robot cleaning: ${r}` : "Robot cleaning"), robotCleanS: (r) => (r ? `Robot: ${r}` : "Robot cleaning"), robotPause: "Robot paused", isHome: "home", isAway: "away", doorbellAt: "Doorbell rang",
       allday: "All day", tomorrow: "tomorrow", noevents: "Nothing planned", more: "+%s this week",
     },
   };
@@ -224,8 +224,20 @@
 .hi{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .hi h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.12;text-wrap:balance}
 .hi p{margin:4px 0 0;color:var(--gh-mut);font-size:14.5px;line-height:1.35}
+.hi p[data-fit]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hi p.alert{color:#e53935;font-weight:600}
 .hi p.accent{color:var(--gh-orange);font-weight:600}
+.hi p .s1{color:#e53935;font-weight:600}
+.hi{position:relative}
+.hi.open{z-index:6}
+.sumbox{position:absolute;left:-4px;right:-4px;top:calc(100% + 6px);border-radius:18px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.wrap[data-scheme="light"] .sumbox{background:rgba(255,255,255,.88)}
+.wrap[data-scheme="dark"] .sumbox{background:rgba(40,42,50,.9)}
+.sumbox .si{display:flex;align-items:center;gap:9px;font-size:14px;line-height:1.3;padding:5px 0;color:var(--gh-mut)}
+.sumbox .si i{width:7px;height:7px;border-radius:50%;flex:none;background:currentColor;opacity:.7}
+.sumbox .si.s1{color:#e53935;font-weight:600}
+.sumbox .si.s2{color:var(--gh-fg)}
+.hi p .s2{color:var(--gh-fg)}
 .wrap[data-scheme="dark"] .hi p.alert{color:#ff7a75}
 /* pillole */
 .pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -836,7 +848,7 @@
         setTimeout(reload, 120);
       }
     }
-    disconnectedCallback() { this._unlock(); }
+    disconnectedCallback() { this._unlock(); this._subRO?.disconnect(); clearTimeout(this._sumTimer); }
     _lock() {
       if (!(this._config?.lock_scroll || this._config?.debug_fit) || this._locked) return;
       this._locked = true;
@@ -915,7 +927,8 @@
       (c.alert_entities || []).forEach((e) => ids.push(e));
       this._list(c.activity_entities).forEach((e) => ids.push(e));
       if (c.activity_owner_entity) ids.push(c.activity_owner_entity);
-      ["subtitle_entity", "subtitle_accent_entity"].forEach((k) => c[k] && ids.push(c[k]));
+      ["subtitle_entity", "subtitle_accent_entity", "alarm_memory_entity"].forEach((k) => c[k] && ids.push(c[k]));
+      Object.values(this._map(c.activity_texts)).forEach((e) => ids.push(e));
       if (hasOven(c)) { const o = ovenIds(c, false), l = ovenIds(c, true); ids.push(...Object.values(o), ...Object.values(l)); }
       if (hasFridge(c)) ids.push(...Object.values(fridgeIds(c)));
       if (hasRobot(c)) ids.push(...Object.values(robotIds(c)));
@@ -1008,8 +1021,15 @@
         const g = this._greeting();
         /* mentre suona il citofono la riga sotto dice solo quello e il tocco porta a rispondere */
         const ring = this._ringing();
-        if (ring) Object.assign(g, { sub: c.doorbell_text || this._t("doorbell"), alert: true });
-        out.push(`<div class="hi" ${act("greeting", (ring && c.doorbell_tap_action) || c.greeting_tap_action, ring ? null : c.greeting_hold_action)}><h2>${esc(g.title)}</h2>${g.sub ? `<p${g.alert ? ` class="alert${ring ? " ringing" : ""}"` : g.accent ? ' class="accent"' : ""}>${esc(g.sub)}</p>` : ""}</div>`);
+        if (ring) Object.assign(g, { sub: c.doorbell_text || this._t("doorbell"), fits: [], html: null, alert: true });
+        this._fits = g.fits.length > 1 ? g.fits : null;
+        this._fitsHtml = this._fits && g.html ? g.html : null;
+        const list = !ring && g.all?.length ? g.all : null;
+        if (!list) this._sumOpen = false;
+        const sumTap = list ? { action: "gh-summary" } : null;
+        const sumBox = list && this._sumOpen ? `<div class="sumbox surf" data-k="sumclose">${list.map((x) => `<div class="si s${x.tier}"><i></i><span>${esc(x.t)}</span></div>`).join("")}</div>` : "";
+        if (list) this._acts.sumclose = { tap: { action: "gh-summary" } };
+        out.push(`<div class="hi${sumBox ? " open" : ""}" ${act("greeting", (ring && c.doorbell_tap_action) || sumTap || c.greeting_tap_action, ring ? null : c.greeting_hold_action)}><h2>${esc(g.title)}</h2>${g.sub ? `<p${this._fits || g.fits?.length === 1 ? " data-fit" : ""}${g.alert ? ` class="alert${ring ? " ringing" : ""}"` : g.accent ? ' class="accent"' : ""}>${g.html ? g.html[0] : esc(g.sub)}</p>` : ""}${sumBox}</div>`);
       }
       /* pillole */
       const pills = [];
@@ -1193,6 +1213,7 @@
       /* card_css: ritocchi di stile dalla configurazione, senza una nuova versione del file */
       this.shadowRoot.innerHTML = `<style>${CSS}${hasOven(c) || hasFridge(c) || hasRobot(c) || hasWasher(c) ? RING_CSS.replace(/\.ring/g, ".minis .ring") : ""}${c.card_css ? String(c.card_css).replace(/<\/style/gi, "") : ""}</style><div class="wrap" data-style="${esc(c.style)}" data-scheme="${scheme}"${c.compact ? " data-compact" : ""}${c.big_enter_buttons ? " data-bigee" : ""}${hasInset ? " data-inset" : ""} style="${mt ? `margin-top:${mt}px;` : ""}${hasInset ? `--gh-in:${Number(c.inset)}px;` : ""}${c.tile_gap ? `--gh-tg:${Number(c.tile_gap)}px;` : ""}${c.row_gap != null && c.row_gap !== "" ? `--gh-rg:${Number(c.row_gap)}px;` : ""}">${out.join("")}</div>`;
       this._wire();
+      this._fitSub();
       this._attachWeather();
       if (this._locked && this._fitPx) this._setFit(this._fitPx);
       clearTimeout(this._timer);
@@ -1210,7 +1231,10 @@
       }
       const viewer = this._viewer();
       const name = this._first(viewer ? h.states[viewer].attributes.friendly_name : h.user?.name);
+      if (c.subtitle_mode === "summary" && !c.title) return { title: name ? `${sal}, ${name}` : sal, ...this._summary() };
+      /* ogni avviso: t = testo intero, s = testo corto, p = priorità (si toglie prima la più bassa) */
       const parts = [];
+      const add = (t, sh, p) => parts.push({ t, s: sh || t, p });
       const on = (s) => s && ["on", "open", "unlocked", "problem"].includes(s.state);
       const ppl = [c.person_1, c.person_2].filter((p) => p && h.states[p]);
       const empty = ppl.length > 0 && ppl.every((p) => h.states[p].state !== "home");
@@ -1220,39 +1244,214 @@
       const upsBad = ups && !["unknown", "unavailable"].includes(ups.state) && String(ups.state).toLowerCase() !== String(c.ups_ok_state || "Online").toLowerCase();
       if (on(fail) || upsBad) {
         const run = num(h, c.ups_runtime_entity);
-        parts.push(this._t("powerOut") + (run != null ? `, ${this._t("runtime")} ${Math.round(run)} min` : ""));
+        const rt = run != null ? `, ${this._t("runtime")} ${Math.round(run)} min` : "";
+        add(this._t("powerOut") + rt, this._t("powerOutS") + (run != null ? `, ${Math.round(run)} min` : ""), 100);
       }
       /* 2. casa vuota con l'antifurto spento */
       const al = c.alarm_entity && h.states[c.alarm_entity];
-      if (empty && al && al.state === "disarmed") parts.push(this._t("emptyDisarmed"));
+      if (empty && al && al.state === "disarmed") add(this._t("emptyDisarmed"), this._t("emptyDisarmedS"), 90);
       /* 3. porte e box aperti, con il testo scelto */
-      const names = this._map(c.alert_names);
-      (c.alert_entities || []).forEach((e) => {
+      const names = this._map(c.alert_names), shorts = this._map(c.alert_short_names);
+      (c.alert_entities || []).forEach((e, i) => {
         const s = h.states[e];
-        if (on(s)) parts.push(names[e] || s.attributes.friendly_name || e);
+        if (on(s)) add(names[e] || s.attributes.friendly_name || e, shorts[e], 70 - i);
       });
       /* 4. luci accese a casa vuota */
       if (empty && c.lights_entity && h.states[c.lights_entity]) {
         const g = h.states[c.lights_entity], members = Array.isArray(g.attributes.entity_id) ? g.attributes.entity_id : [c.lights_entity];
         const n = members.filter((e) => h.states[e]?.state === "on").length;
-        if (n > 0) parts.push(n === 1 ? this._t("oneLightEmpty") : this._t("lightsEmpty").replace("{n}", n));
+        if (n > 0) add(n === 1 ? this._t("oneLightEmpty") : this._t("lightsEmpty").replace("{n}", n), n === 1 ? this._t("oneLightEmptyS") : this._t("lightsEmptyS").replace("{n}", n), 40);
       }
       /* 5. antifurto, sempre */
       if (al && !(empty && al.state === "disarmed")) {
         const lab = this._map(c.alarm_names)[al.state] || (h.formatEntityState ? h.formatEntityState(al) : al.state);
-        parts.push(`${c.alarm_prefix ?? this._t("alarm")} ${lab}`.trim());
+        add(`${c.alarm_prefix ?? this._t("alarm")} ${lab}`.trim(), null, 80);
       }
       /* 6. l'altra persona, solo se richiesto */
       if (c.subtitle_people) ppl.filter((p) => p !== viewer).forEach((p) => {
         const s = h.states[p];
-        parts.push(`${this._first(s.attributes.friendly_name)} ${this._t(s.state === "home" ? "athome" : "away")}`);
+        add(`${this._first(s.attributes.friendly_name)} ${this._t(s.state === "home" ? "athome" : "away")}`, null, 30);
       });
       const alertSub = parts.length > 0 && (c.alert_entities || []).some((e) => on(h.states[e]));
       const se = c.subtitle_entity && h.states[c.subtitle_entity];
       const seText = se && !["unknown", "unavailable", ""].includes(se.state) ? se.state : "";
-      const sub = parts.slice(0, 3).join(" · ") || seText || c.subtitle_ok || "";
+      /* riga unica: prima i testi interi, poi i corti, poi via gli avvisi meno importanti con «+n»;
+         la scelta la fa _fitSub misurando la larghezza vera */
+      const fits = [];
+      if (parts.length) {
+        fits.push(parts.map((x) => x.t).join(" · "), parts.map((x) => x.s).join(" · "));
+        const keep = [...parts];
+        while (keep.length > 1) {
+          keep.splice(keep.indexOf(keep.reduce((a, b) => (b.p < a.p ? b : a))), 1);
+          fits.push(`${keep.map((x) => x.s).join(" · ")} · +${parts.length - keep.length}`);
+        }
+      }
+      const sub = fits[0] || seText || c.subtitle_ok || "";
       const accent = !parts.length && !!seText && on(c.subtitle_accent_entity && h.states[c.subtitle_accent_entity]);
-      return { title: c.title || (name ? `${sal}, ${name}` : sal), sub, alert: alertSub && !!c.title, accent };
+      return { title: c.title || (name ? `${sal}, ${name}` : sal), sub, fits, alert: alertSub && !!c.title, accent };
+    }
+
+
+    /* sottotitolo «riassunto» della Home: dice solo quello che le pillole non dicono.
+       1 problemi (rosso), 2 cose in corso, 3 fatti degli ultimi minuti; se non c'è niente «Tutto regolare».
+       Una riga sola: se non ci sta, prima i testi corti, poi via le voci meno importanti con «+n». */
+    _summary() {
+      const h = this._hass, c = this._config, now = Date.now(), t = (k) => this._t(k);
+      const lang = h.locale?.language || h.language || "it";
+      const hhmm = (d) => new Date(d).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+      const age = (d) => now - new Date(d).getTime();
+      const mins = (d) => Math.max(0, Math.floor(age(d) / 60000));
+      let wake = Infinity;
+      const soon = (ms) => { if (ms > 0) wake = Math.min(wake, ms); };
+      const perMinute = (d) => soon(60000 - (age(d) % 60000) + 300);
+      const items = [];
+      const add = (tier, p, tx, sh) => items.push({ tier, p, t: tx, s: sh || tx });
+      const ppl = [c.person_1, c.person_2].filter((p) => p && h.states[p]);
+      const empty = ppl.length > 0 && ppl.every((p) => h.states[p].state !== "home");
+      const al = c.alarm_entity && h.states[c.alarm_entity];
+      const bad = (x) => x == null || ["", "unknown", "unavailable"].includes(x);
+
+      /* giri in corso e chi li fa: «Denise · Rientro a piedi · 17:23» → «Denise: rientro a piedi dalle 17:23» */
+      const idle = this._list(c.activity_idle_state || "nessuna");
+      const texts = this._map(c.activity_texts), names = this._map(c.activity_names);
+      const seen = new Set();
+      let giro = false;
+      this._list(c.activity_entities).forEach((e) => {
+        const s = h.states[e], te = texts[e];
+        if (!s || idle.includes(s.state) || bad(s.state) || !te) return;
+        const txt = h.states[te]?.state;
+        if (bad(txt)) return;
+        giro = true;
+        let bits = String(txt).split(" · ").map((x) => x.trim()).filter(Boolean);
+        const who = names[e] || bits.shift();
+        const what = (bits[0] || "").toLowerCase(), when = bits[1] || "";
+        const full = `${who}: ${what}${when ? ` ${t("since")} ${when}` : ""}`;
+        if (seen.has(full)) return;
+        seen.add(full);
+        add(2, 60, full, `${who}: ${what}`);
+      });
+
+      /* 1. problemi */
+      const fail = c.power_fail_entity && h.states[c.power_fail_entity];
+      const ups = c.ups_status_entity && h.states[c.ups_status_entity];
+      const upsBad = ups && !bad(ups.state) && String(ups.state).toLowerCase() !== String(c.ups_ok_state || "Online").toLowerCase();
+      if ((fail && fail.state === "on") || upsBad) {
+        const since = fail && fail.state === "on" ? fail.last_changed : ups.last_changed, m = mins(since);
+        const run = num(h, c.ups_runtime_entity);
+        add(1, 100, t("powerSince")(m) + (run != null ? ` · ${t("ups")} ${Math.round(run)} min` : ""), t("powerSinceS")(m));
+        perMinute(since);
+      }
+      if (al && al.state === "triggered") add(1, 99, t("alarmNow"));
+      const mem = c.alarm_memory_entity && h.states[c.alarm_memory_entity]?.state;
+      if (!bad(mem)) {
+        const zones = String(mem).split(" · ").map((x) => x.trim()).filter(Boolean);
+        add(1, 95, `${t("alarmMem")}: ${zones.map((z) => z.replace(/ (\d{1,2}:\d{2})$/, ` ${t("at")} $1`)).join(", ")}`,
+          `${t("alarmMem")}: ${zones.map((z) => z.replace(/ \d{1,2}:\d{2}$/, "")).join(", ")}`);
+      }
+      /* durante un giro casa vuota, antifurto spento e box aperto sono normali: si vede il giro */
+      if (!giro) {
+        if (empty && al && al.state === "disarmed") add(1, 90, t("emptyDisarmed"), t("emptyDisarmedS"));
+        const nm = this._map(c.alert_names), sh = this._map(c.alert_short_names);
+        const after = (Number(c.alert_after_minutes ?? 1) || 0) * 60000;
+        (c.alert_entities || []).forEach((e, i) => {
+          const s = h.states[e];
+          if (!s || !["on", "open", "unlocked", "problem"].includes(s.state)) return;
+          const a = age(s.last_changed);
+          if (a < after) { soon(after - a + 300); return; }
+          const label = nm[e] || s.attributes.friendly_name || e, m = mins(s.last_changed);
+          add(1, 70 - i, t("openFor")(label, m), t("openFor")(sh[e] || label, m));
+          perMinute(s.last_changed);
+        });
+      }
+
+      /* 2. cose in corso: lavatrice e robot */
+      if (hasWasher(c)) {
+        const w = washerModel(h, c, now);
+        if (w && w.k === "run" && w.end) add(2, 50, t("washerEnd")(w.end), t("washerEndS")(w.end));
+        else if (w && w.k === "paused") add(2, 50, t("washerPause"));
+        if (w?.wake) soon(w.wake);
+      }
+      if (hasRobot(c)) {
+        const r = robotModel(h, c, now);
+        if (r && r.k === "cleaning") add(2, 45, t("robotClean")(r.room), t("robotCleanS")(r.room));
+        else if (r && r.k === "paused") add(2, 45, t("robotPause"));
+        if (r?.running) soon(30000);
+      }
+
+      /* 3. fatti degli ultimi minuti, dal registro (diario dei giri e dell'antifurto, persone, citofono) */
+      const win = (Number(c.events_minutes ?? 15) || 15) * 60000;
+      this._loadRecent(win);
+      (this._events?.list || []).filter((x) => now - x.when < win).forEach((x, i) => {
+        add(3, 30 - i, `${hhmm(x.when)} ${x.text}`, `${hhmm(x.when)} ${x.short || x.text}`);
+        soon(win - (now - x.when) + 300);
+      });
+
+      clearTimeout(this._sumTimer);
+      if (wake !== Infinity) this._sumTimer = setTimeout(() => { this._sig = ""; this._render(); }, Math.min(wake, 600000));
+      if (!items.length) return { sub: c.subtitle_ok || t("allOk"), fits: [], alert: false, accent: false, all: [] };
+      items.sort((a, b) => a.tier - b.tier || b.p - a.p);
+      const all = [...items];
+      if (items[0].tier === 1) items.splice(0, items.length, ...all.filter((x) => x.tier === 1));
+      /* da togliere per prima: il livello più basso, e nel livello la priorità più bassa */
+      const rank = (x) => x.tier * 1000 - x.p;
+      const sep = '<span class="s3"> · </span>';
+      const seg = (x, k) => `<span class="s${x.tier}">${esc(x[k])}</span>`;
+      const fits = [items.map((x) => x.t).join(" · "), items.map((x) => x.s).join(" · ")];
+      const html = [items.map((x) => seg(x, "t")).join(sep), items.map((x) => seg(x, "s")).join(sep)];
+      const keep = [...items];
+      while (keep.length > 1) {
+        keep.splice(keep.indexOf(keep.reduce((a, b) => (rank(b) > rank(a) ? b : a))), 1);
+        fits.push(`${keep.map((x) => x.s).join(" · ")} · +${items.length - keep.length}`);
+        html.push(`${keep.map((x) => seg(x, "s")).join(sep)}${sep}<span class="s3">+${items.length - keep.length}</span>`);
+      }
+      return { sub: fits[0], fits, html, alert: false, accent: false, red: items[0].tier === 1, all };
+    }
+
+    /* registro degli ultimi minuti: si chiede al massimo una volta al minuto */
+    _loadRecent(win) {
+      const h = this._hass, c = this._config, now = Date.now();
+      if (!h?.callWS || this._evBusy || (this._events && now - this._events.at < 60000)) return;
+      const diary = c.events_entity, ppl = [c.person_1, c.person_2].filter(Boolean), bell = c.doorbell_entity;
+      const ids = [diary, ...ppl, bell].filter(Boolean);
+      if (!ids.length) return;
+      this._evBusy = true;
+      h.callWS({ type: "logbook/get_events", start_time: new Date(now - win).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids })
+        .then((rows) => {
+          const list = [];
+          (rows || []).forEach((r) => {
+            const when = (r.when > 1e12 ? r.when : r.when * 1000);
+            if (r.entity_id === diary && r.message) {
+              const msg = String(r.message), who = r.name && r.name !== h.states[diary]?.attributes.friendly_name ? `${r.name}: ` : "";
+              const tail = msg.includes("→") ? msg.split("→").pop().trim() : msg;
+              list.push({ when, text: who + msg, short: who + tail });
+            } else if (ppl.includes(r.entity_id) && ["home", "not_home"].includes(r.state)) {
+              const nm = this._first(h.states[r.entity_id]?.attributes.friendly_name || r.name || "");
+              list.push({ when, text: `${nm} ${this._t(r.state === "home" ? "isHome" : "isAway")}` });
+            } else if (r.entity_id === bell && r.state === "on") {
+              list.push({ when, text: this._t("doorbellAt") });
+            }
+          });
+          list.sort((a, b) => b.when - a.when);
+          const sig = JSON.stringify(list);
+          const changed = sig !== this._events?.sig;
+          this._events = { at: Date.now(), list, sig };
+          if (changed) { this._sig = ""; this._render(); }
+        })
+        .catch(() => { this._events = { at: Date.now(), list: [], sig: "[]" }; })
+        .finally(() => { this._evBusy = false; });
+    }
+
+    /* sottotitolo su una riga sola: prova le versioni dalla più lunga e tiene la prima che entra;
+       la riga è a una riga fissa, così la pagina non scende quando gli avvisi sono tanti */
+    _fitSub() {
+      const p = this.shadowRoot && this.shadowRoot.querySelector(".hi p[data-fit]");
+      if (!p || !this._fits) return;
+      if (!this._subRO) this._subRO = new ResizeObserver(() => { const q = this.shadowRoot.querySelector(".hi p[data-fit]"); if (q && q.clientWidth !== this._subW) this._fitSub(); });
+      this._subRO.disconnect(); this._subRO.observe(p);
+      this._subW = p.clientWidth;
+      if (!p.clientWidth) return;
+      const H = this._fitsHtml;
+      for (let i = 0; i < this._fits.length; i++) { if (H) p.innerHTML = H[i]; else p.textContent = this._fits[i]; if (p.scrollWidth <= p.clientWidth + 1) return; }
     }
 
     _ringing() { const c = this._config; return !!c.doorbell_entity && this._hass.states[c.doorbell_entity]?.state === "on"; }
@@ -1535,6 +1734,7 @@
       if (!a) return;
       const action = kind === "hold" ? a.hold : a.tap;
       if (!action || action.action === "none") return;
+      if (action.action === "gh-summary") { this._sumOpen = !this._sumOpen; this._sig = ""; this._render(); return; }
       this.dispatchEvent(new CustomEvent("hass-action", {
         bubbles: true, composed: true,
         detail: { config: { entity: a.entity, tap_action: action, hold_action: action }, action: kind },
@@ -1616,6 +1816,14 @@
             { name: "alarm_names", selector: { text: {} } },
             { name: "alert_entities", selector: { entity: { multiple: true } } },
             { name: "alert_names", selector: { text: {} } },
+            { name: "alert_short_names", selector: { text: {} } },
+            { name: "subtitle_mode", selector: { select: { mode: "dropdown", options: [{ value: "", label: "Avvisi / Alerts" }, { value: "summary", label: "Riassunto / Summary" }] } } },
+            { name: "alert_after_minutes", selector: { number: { min: 0, max: 30, mode: "box" } } },
+            { name: "alarm_memory_entity", selector: { entity: {} } },
+            { name: "activity_texts", selector: { text: {} } },
+            { name: "activity_names", selector: { text: {} } },
+            { name: "events_entity", selector: { entity: {} } },
+            { name: "events_minutes", selector: { number: { min: 1, max: 120, mode: "box" } } },
             { name: "doorbell_entity", selector: { entity: { domain: "binary_sensor" } } },
             { name: "doorbell_text", selector: { text: {} } },
             { name: "doorbell_tap_action", selector: { ui_action: {} } },
@@ -1720,7 +1928,7 @@
     scene_trigger: "Avvio / Run with", all_tap_action: "«Tutti» / «All»",
     show_greeting: "Mostra il saluto / Show greeting", title: "Titolo fisso al posto del saluto (altre viste) / Fixed title instead of the greeting", subtitle_ok: "Sottotitolo quando non c'è niente da dire / Subtitle when all is fine", subtitle_entity: "Sottotitolo preso da un sensore / Subtitle from a sensor", subtitle_accent_entity: "Sottotitolo in arancio quando è acceso / Orange subtitle while on", greeting_entity: "Fascia oraria / Time-of-day entity",
     greeting_map: "Saluto per stato: mattino=Buongiorno, … / Greeting per state", alarm_entity: "Antifurto / Alarm",
-    alarm_names: "Nomi antifurto: armed_home=No Box, … / Alarm state names", alert_entities: "Avvisi nel sottotitolo / Alerts in the subtitle", alert_names: "Testi avvisi: entità=Testo, … / Alert texts", doorbell_entity: "Citofono che suona / Ringing doorbell", doorbell_text: "Testo mentre suona / Text while ringing", doorbell_tap_action: "Tocco del saluto mentre suona / Greeting tap while ringing", lights_entity: "Gruppo luci (accese a casa vuota) / Lights group", power_fail_entity: "Guasto rete / Power failure", ups_status_entity: "Stato UPS / UPS status", ups_runtime_entity: "Autonomia UPS / UPS runtime", subtitle_people: "Mostra l'altra persona / Show the other person",
+    alarm_names: "Nomi antifurto: armed_home=No Box, … / Alarm state names", alert_entities: "Avvisi nel sottotitolo / Alerts in the subtitle", alert_names: "Testi avvisi: entità=Testo, … / Alert texts", alert_short_names: "Testi corti quando la riga è piena: entità=Testo, … / Short alert texts", subtitle_mode: "Sottotitolo del saluto / Greeting subtitle", alert_after_minutes: "Avvisi porte dopo (min) / Door alerts after (min)", alarm_memory_entity: "Elenco memoria allarme / Alarm memory list", activity_texts: "Testo di ogni giro: giro=testo, … / Text of each trip", activity_names: "Chi fa ogni giro: giro=Nome, … / Who runs each trip", events_entity: "Diario (registro) / Diary", events_minutes: "Fatti recenti: minuti / Recent events: minutes", doorbell_entity: "Citofono che suona / Ringing doorbell", doorbell_text: "Testo mentre suona / Text while ringing", doorbell_tap_action: "Tocco del saluto mentre suona / Greeting tap while ringing", lights_entity: "Gruppo luci (accese a casa vuota) / Lights group", power_fail_entity: "Guasto rete / Power failure", ups_status_entity: "Stato UPS / UPS status", ups_runtime_entity: "Autonomia UPS / UPS runtime", subtitle_people: "Mostra l'altra persona / Show the other person",
     greeting_tap_action: "Tocco / Tap", greeting_hold_action: "Pressione lunga / Hold",
     weather_card: "Card meteo (configurazione) / Weather card config", calendar_card: "Card calendario, sopra il meteo / Calendar card, above the weather", weather_height: "Altezza / Height", weather_layout: "Disposizione di meteo e calendario / Weather and calendar layout",
     climate_last: "Clima ed elettrodomestici sotto gli altri riquadri / Climate and appliances below the other tiles", appliances_name: "Nome della riga / Row name",
