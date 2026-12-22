@@ -31,6 +31,8 @@ style: glass_light
 compact: true
 greeting_entity: sensor.time_of_day
 alarm_entity: alarm_control_panel.home
+# only for panels that stay on "armed" while the siren sounds: on = pill and subtitle show the alarm
+alarm_active_entity: binary_sensor.alarm_going_off
 alert_entities: [binary_sensor.front_door]
 alert_names: "binary_sensor.front_door=Front door open"
 pill_1_entity: [light.all_lights]

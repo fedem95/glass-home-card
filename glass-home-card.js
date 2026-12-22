@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.25.0";
+  const VERSION = "0.26.0";
   const HOLD_MS = 600;
 
   const STR = {
@@ -927,7 +927,7 @@
       (c.alert_entities || []).forEach((e) => ids.push(e));
       this._list(c.activity_entities).forEach((e) => ids.push(e));
       if (c.activity_owner_entity) ids.push(c.activity_owner_entity);
-      ["subtitle_entity", "subtitle_accent_entity", "alarm_memory_entity"].forEach((k) => c[k] && ids.push(c[k]));
+      ["subtitle_entity", "subtitle_accent_entity", "alarm_memory_entity", "alarm_active_entity"].forEach((k) => c[k] && ids.push(c[k]));
       Object.values(this._map(c.activity_texts)).forEach((e) => ids.push(e));
       if (hasOven(c)) { const o = ovenIds(c, false), l = ovenIds(c, true); ids.push(...Object.values(o), ...Object.values(l)); }
       if (hasFridge(c)) ids.push(...Object.values(fridgeIds(c)));
@@ -958,6 +958,13 @@
       return Object.fromEntries(String(s || "").split(",").map((p) => { const i = p.indexOf("="); return i < 0 ? [] : [p.slice(0, i).trim(), p.slice(i + 1).trim()]; }).filter((p) => p.length === 2 && p[0]));
     }
     _first(name) { return String(name || "").split(/\s+/)[0]; }
+    /* alarm_active_entity: sensore «allarme in corso» per le centrali che, mentre suonano, lasciano
+       il pannello sulla modalità inserita. Acceso, l'antifurto si mostra come «triggered» */
+    _alarmSensor() { const s = this._hass.states[this._config.alarm_active_entity]; return s && s.state === "on" ? s : null; }
+    _alarmShown(al) {
+      const c = this._config;
+      return al && this._alarmSensor() && (!c.alarm_entity || al.entity_id === c.alarm_entity) ? { ...al, state: "triggered" } : al;
+    }
 
 
     _fmt(n, d = 1) {
@@ -1264,7 +1271,7 @@
       }
       /* 5. antifurto, sempre */
       if (al && !(empty && al.state === "disarmed")) {
-        const lab = this._map(c.alarm_names)[al.state] || (h.formatEntityState ? h.formatEntityState(al) : al.state);
+        const sa = this._alarmShown(al), lab = this._map(c.alarm_names)[sa.state] || (h.formatEntityState ? h.formatEntityState(sa) : sa.state);
         add(`${c.alarm_prefix ?? this._t("alarm")} ${lab}`.trim(), null, 80);
       }
       /* 6. l'altra persona, solo se richiesto */
@@ -1341,7 +1348,12 @@
         add(1, 100, t("powerSince")(m) + (run != null ? ` · ${t("ups")} ${Math.round(run)} min` : ""), t("powerSinceS")(m));
         perMinute(since);
       }
-      if (al && al.state === "triggered") add(1, 99, t("alarmNow"));
+      const ringing = this._alarmSensor() || (al && al.state === "triggered" ? al : null);
+      if (ringing) {
+        const m = mins(ringing.last_changed);
+        add(1, 99, m ? t("openFor")(t("alarmNow"), m) : t("alarmNow"), t("alarmNow"));
+        perMinute(ringing.last_changed);
+      }
       const mem = c.alarm_memory_entity && h.states[c.alarm_memory_entity]?.state;
       if (!bad(mem)) {
         const zones = String(mem).split(" · ").map((x) => x.trim()).filter(Boolean);
@@ -1472,8 +1484,8 @@
         const n = members.filter((e) => h.states[e]?.state === "on").length;
         text = text ?? String(n); color = n > 0 ? "var(--gh-sun)" : grey; icon = icon || "mdi:lightbulb-group";
       } else if (dom === "alarm_control_panel") {
-        const st = s0.state;
-        text = text ?? (this._map(c.alarm_names)[st] || (h.formatEntityState ? h.formatEntityState(s0) : st));
+        const sa = this._alarmShown(s0), st = sa.state;
+        text = text ?? (this._map(c.alarm_names)[st] || (h.formatEntityState ? h.formatEntityState(sa) : st));
         color = st === "disarmed" ? grey : ["armed_home", "armed_stay"].includes(st) ? "var(--gh-blue)" : ["arming", "pending", "disarming"].includes(st) ? "var(--gh-orange)" : "#e53935";
         alert = st === "triggered";
         icon = icon || (st === "disarmed" ? "mdi:shield-off-outline" : alert ? "mdi:shield-alert" : "mdi:shield-lock-outline");
@@ -1813,6 +1825,7 @@
             { name: "greeting_entity", selector: { entity: {} } },
             { name: "greeting_map", selector: { text: {} } },
             { name: "alarm_entity", selector: { entity: { domain: "alarm_control_panel" } } },
+            { name: "alarm_active_entity", selector: { entity: { domain: "binary_sensor" } } },
             { name: "alarm_names", selector: { text: {} } },
             { name: "alert_entities", selector: { entity: { multiple: true } } },
             { name: "alert_names", selector: { text: {} } },
@@ -1928,6 +1941,7 @@
     scene_trigger: "Avvio / Run with", all_tap_action: "«Tutti» / «All»",
     show_greeting: "Mostra il saluto / Show greeting", title: "Titolo fisso al posto del saluto (altre viste) / Fixed title instead of the greeting", subtitle_ok: "Sottotitolo quando non c'è niente da dire / Subtitle when all is fine", subtitle_entity: "Sottotitolo preso da un sensore / Subtitle from a sensor", subtitle_accent_entity: "Sottotitolo in arancio quando è acceso / Orange subtitle while on", greeting_entity: "Fascia oraria / Time-of-day entity",
     greeting_map: "Saluto per stato: mattino=Buongiorno, … / Greeting per state", alarm_entity: "Antifurto / Alarm",
+    alarm_active_entity: "Sensore «allarme in corso», se il pannello non lo dice / Alarm going off sensor, if the panel does not report it",
     alarm_names: "Nomi antifurto: armed_home=No Box, … / Alarm state names", alert_entities: "Avvisi nel sottotitolo / Alerts in the subtitle", alert_names: "Testi avvisi: entità=Testo, … / Alert texts", alert_short_names: "Testi corti quando la riga è piena: entità=Testo, … / Short alert texts", subtitle_mode: "Sottotitolo del saluto / Greeting subtitle", alert_after_minutes: "Avvisi porte dopo (min) / Door alerts after (min)", alarm_memory_entity: "Elenco memoria allarme / Alarm memory list", activity_texts: "Testo di ogni giro: giro=testo, … / Text of each trip", activity_names: "Chi fa ogni giro: giro=Nome, … / Who runs each trip", events_entity: "Diario (registro) / Diary", events_minutes: "Fatti recenti: minuti / Recent events: minutes", doorbell_entity: "Citofono che suona / Ringing doorbell", doorbell_text: "Testo mentre suona / Text while ringing", doorbell_tap_action: "Tocco del saluto mentre suona / Greeting tap while ringing", lights_entity: "Gruppo luci (accese a casa vuota) / Lights group", power_fail_entity: "Guasto rete / Power failure", ups_status_entity: "Stato UPS / UPS status", ups_runtime_entity: "Autonomia UPS / UPS runtime", subtitle_people: "Mostra l'altra persona / Show the other person",
     greeting_tap_action: "Tocco / Tap", greeting_hold_action: "Pressione lunga / Hold",
     weather_card: "Card meteo (configurazione) / Weather card config", calendar_card: "Card calendario, sopra il meteo / Calendar card, above the weather", weather_height: "Altezza / Height", weather_layout: "Disposizione di meteo e calendario / Weather and calendar layout",
