@@ -9,7 +9,7 @@
  */
 (() => {
   const TAG = "glass-home-card";
-  const VERSION = "0.26.0";
+  const VERSION = "0.26.1";
   const HOLD_MS = 600;
 
   const STR = {
@@ -544,7 +544,7 @@
      robot_entity: vacuum.xxx; le altre entità si ricavano dal suo nome (select.xxx_cleangenius, …) o da robot_entities. */
   const ROBOT_KEYS = {
     genius: "select:cleangenius", gmode: "select:cleangenius_mode", cmode: "select:cleaning_mode",
-    empty: "button:start_auto_empty", dry: "button:manual_drying", history: "sensor:cleaning_history", lowwater: "sensor:low_water_warning",
+    empty: "button:start_auto_empty", dry: "button:manual_drying", history: "sensor:cleaning_history", lowwater: "sensor:low_water_warning", tank: "sensor:clean_water_tank_status",
   };
   const hasRobot = (c) => !!c.robot_entity;
   const robotIds = (c) => {
@@ -609,7 +609,9 @@
     const roomName = (id) => rooms.find((r) => r.id === Number(id))?.name || "";
     const offline = BAD.includes(st);
     const hasErr = st === "error" || a.has_error === true;
-    const lowWater = a.low_water === true || (!BAD.includes(h.states[ids.lowwater]?.state) && h.states[ids.lowwater]?.state !== "no_warning");
+    /* il promemoria dell'acqua resta acceso anche a serbatoio riempito: se il serbatoio risulta a posto vince lui */
+    const tank = h.states[ids.tank]?.state, tankOk = tank === "installed";
+    const lowWater = !tankOk && (a.low_water === true || (!BAD.includes(h.states[ids.lowwater]?.state) && h.states[ids.lowwater]?.state !== "no_warning"));
     let k;
     if (offline) k = "offline";
     else if (hasErr) k = "error";
